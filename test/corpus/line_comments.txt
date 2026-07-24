@@ -1,0 +1,175 @@
+==================
+bare // at line start between tags is a line_comment node
+==================
+
+package main
+func f() {
+	var x = <div>
+		<span>x</span>
+		// between tags comment
+		<span>y</span>
+	</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (element
+                  open_name: (tag_name)
+                  (text)
+                  close_name: (tag_name))
+                (line_comment)
+                (element
+                  open_name: (tag_name)
+                  (text)
+                  close_name: (tag_name))
+                close_name: (tag_name)))))))))
+
+==================
+mid-line // (preceded by real text on the same line) stays literal text
+==================
+
+package main
+func f() {
+	var x = <div>hello // not a comment</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (text)
+                close_name: (tag_name)))))))))
+
+==================
+// as the first (and only) child of an element, indented on its own line
+==================
+
+package main
+func f() {
+	var x = <div>
+		// only a comment
+	</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (line_comment)
+                close_name: (tag_name)))))))))
+
+==================
+ACCEPTED APPROXIMATION — bare // inside <pre> is still highlighted as a
+comment, even though the real gsx parser (parser/children.go) treats
+<pre>/<textarea> subtrees as verbatim text and never strips it. tree-sitter
+has no notion of "this element is <pre>, disable comment scanning in its
+subtree" (_child is shared by every element uniformly), so it cannot see
+that context. Divergence accepted: it only affects editor coloring, never
+generated output (tree-sitter never runs at build time).
+==================
+
+package main
+func f() {
+	var x = <pre>
+		// looks like a comment, stays verbatim in the real parser
+	</pre>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (line_comment)
+                close_name: (tag_name)))))))))
+
+==================
+PRE-EXISTING QUIRK, not introduced by line_comment — // immediately after a
+closing tag with no newline in between is still swallowed by Go's inherited
+`comment` extra, even though it is not first-non-whitespace on its line. Go's
+own `//`-to-EOL comment stays in `extras` unchanged (needed for real Go code:
+function bodies, go_block, attribute values, …) and it beats `text`
+(deliberately low precedence, see grammar.js) at ANY child-token boundary,
+not only ones preceded by a newline. Fixing this would mean scoping Go's
+comment extra out of markup-child position entirely (an external-scanner
+change, not attempted here) — accepted as a documented approximation gap,
+distinct from the line-start rule this file otherwise pins.
+==================
+
+package main
+func f() {
+	var x = <div><span>x</span>// immediate, same line
+	</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (element
+                  open_name: (tag_name)
+                  (text)
+                  close_name: (tag_name))
+                (comment)
+                close_name: (tag_name)))))))))
