@@ -392,11 +392,37 @@ module.exports = grammar(goGrammar, {
       $.doctype,
       $.html_comment,
       $.content_comment,
+      $.line_comment,
       $.hole,
       $.go_block,
       $.control_flow,
       $.text,
     ),
+
+    // Bare `//` line comment in child content: `//` that is the first
+    // non-whitespace on its source line runs to end of line (the real gsx
+    // parser, parser/children.go, strips it before rendering — it never
+    // reaches the DOM). Mid-line `//` (anything else precedes it on the same
+    // line) is literal text, handled by falling through to `text` below.
+    //
+    // tree-sitter has no lookbehind, so "line start" is approximated as
+    // "preceded, within this token, by whitespace that contains a newline" —
+    // the leading `\n`-containing run is folded INTO the token so the DFA can
+    // even begin matching at that position; the higher explicit precedence
+    // (`text` is pinned to prec(-1) for exactly this reason) makes this
+    // shorter match win over `text`'s greedy `[^<{}]+` whenever both are
+    // viable from the same starting byte.
+    //
+    // Known approximation gap (documented in test/corpus/line_comments.txt):
+    // a `//` immediately following a non-text child with NO newline in
+    // between (e.g. `<b/>// x`) is still swallowed by Go's inherited
+    // `comment` extra regardless of this rule — that quirk predates this
+    // rule and is out of scope here (see corpus notes).
+    line_comment: $ => token(prec(1, seq(
+      /[ \t]*\r?\n[ \t\r\n]*/,
+      '//',
+      /[^\n]*/,
+    ))),
 
     // <script>/<style> raw-text elements: bodies are NOT markup (braces are
     // literal). Interpolation is @{ expr } (at_hole), same as f/js/css

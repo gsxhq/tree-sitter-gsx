@@ -1079,6 +1079,10 @@
           "named": true
         },
         {
+          "type": "line_comment",
+          "named": true
+        },
+        {
           "type": "raw_element",
           "named": true
         },
@@ -1482,6 +1486,10 @@
           "named": true
         },
         {
+          "type": "line_comment",
+          "named": true
+        },
+        {
           "type": "raw_element",
           "named": true
         },
@@ -1633,6 +1641,10 @@
           "named": true
         },
         {
+          "type": "line_comment",
+          "named": true
+        },
+        {
           "type": "raw_element",
           "named": true
         },
@@ -1722,6 +1734,10 @@
         },
         {
           "type": "keyword",
+          "named": true
+        },
+        {
+          "type": "line_comment",
           "named": true
         },
         {
@@ -2157,6 +2173,10 @@
         },
         {
           "type": "html_comment",
+          "named": true
+        },
+        {
+          "type": "line_comment",
           "named": true
         },
         {
@@ -4289,6 +4309,10 @@
   },
   {
     "type": "label_name",
+    "named": true
+  },
+  {
+    "type": "line_comment",
     "named": true
   },
   {

@@ -8852,6 +8852,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "line_comment"
+        },
+        {
+          "type": "SYMBOL",
           "name": "hole"
         },
         {
@@ -8867,6 +8871,30 @@
           "name": "text"
         }
       ]
+    },
+    "line_comment": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 1,
+        "content": {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "PATTERN",
+              "value": "[ \\t]*\\r?\\n[ \\t\\r\\n]*"
+            },
+            {
+              "type": "STRING",
+              "value": "//"
+            },
+            {
+              "type": "PATTERN",
+              "value": "[^\\n]*"
+            }
+          ]
+        }
+      }
     },
     "raw_element": {
       "type": "SEQ",

@@ -11,6 +11,20 @@
 ; Go (base) — adapted from tree-sitter-go/queries/highlights.scm
 ; ─────────────────────────────────────────────────────────────────────────
 
+; Identifiers (generic fallbacks — MUST precede the specific patterns below).
+;
+; Ordering is load-bearing and differs from tree-sitter-go's own file, which
+; these were adapted from: that file targets first-match-wins highlighters
+; (the Rust tree-sitter-highlight crate, Helix), where generic patterns are
+; written last and lose. This grammar's query targets last-match-wins
+; (Neovim, go-tree-sitter-highlight) — the same convention the gsx section
+; below relies on to override Go captures. Left in upstream order, these
+; three would clobber every specific capture that follows, rendering every
+; Go function name and call as a plain variable.
+(type_identifier) @type
+(field_identifier) @property
+(identifier) @variable
+
 ; Function calls
 (call_expression
   function: (identifier) @function)
@@ -26,11 +40,6 @@
   name: (identifier) @function)
 (method_declaration
   name: (field_identifier) @function.method)
-
-; Identifiers
-(type_identifier) @type
-(field_identifier) @property
-(identifier) @variable
 
 ; Operators
 [
@@ -134,6 +143,7 @@
 ; Comments in markup.
 (html_comment) @comment
 (content_comment) @comment
+(line_comment) @comment
 (doctype) @keyword.directive
 
 ; Markup text content (between tags) — plain literal text, left uncolored so it
