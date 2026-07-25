@@ -49,6 +49,12 @@ function resolveGsxRepo() {
 // belong in a zero-ERROR gate. (Every one verified against its
 // diagnostics.golden.) The earlier "(B) niche limitations" are now all
 // implemented and back in the gate.
+//
+// Entries are only ever added after checking the case's diagnostics.golden
+// says the PARSER rejected it. A grammar gap is a grammar bug — fix the
+// grammar, don't SKIP it. Stale entries (the source case was renamed or
+// deleted) are silently inert, so prune them when the excluded count drifts
+// from the SKIP size.
 const SKIP = new Set([
   'attrs/spread_leading_rejected',
   'class/missing_comma_rejected',
@@ -58,7 +64,6 @@ const SKIP = new Set([
   'goblock-literal/diag_whole_pipe_goblock',
   'goexpr-css-literal/diag_whole_pipe_interp',
   'goexpr-f-literal/diag_whole_pipe_toplevel',
-  'goexpr-f-literal/js_value_unsupported',
   'goexpr-js-literal/diag_nested_whole_pipe',
   'parser/18_pipeline_attr_try',
   'parser/e02_unterminated_interp',
@@ -69,6 +74,7 @@ const SKIP = new Set([
   'pi/e_end_attrs',
   'pi/e_missing_name',
   'pi/e_question_terminator',
+  'pi/e_region_close_tag',
   'pi/e_stray_end',
   'pi/e_unknown_target',
   'pi/e_unterminated_region',
