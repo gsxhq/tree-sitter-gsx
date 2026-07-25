@@ -7,6 +7,18 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
         with: { node-version: 24 }
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          # Explicitly off: actions/setup-go's cache restores GOCACHE from a
+          # previous *run* keyed on go.sum, not on src/parser.c content. This
+          # repo's cgo bindings #include ../../src/parser.c from outside the
+          # package dir (bindings/go/), which the Go build cache does not
+          # track as a dependency (see `npm run test:go`) — a restored cache
+          # would let a stale compiled parser silently outlive the grammar
+          # change that invalidated it. CI already starts cold every run
+          # without this, so caching buys nothing but the risk.
+          cache: false
       - run: npm install
       - run: npx tree-sitter generate
       - name: Generated parser is committed and up to date
@@ -23,3 +35,5 @@ jobs:
           for f in "${examples[@]}"; do npx tree-sitter parse -q "$f"; done
       - name: Authoritative corpus parse gate (vendored from gsx repo)
         run: npm run test:authoritative
+      - name: Go tests (cgo bindings + query-drift guards)
+        run: npm run test:go
