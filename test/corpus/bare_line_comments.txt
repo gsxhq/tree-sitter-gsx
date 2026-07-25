@@ -1,0 +1,148 @@
+==================
+bare // line comment between tags is a comment
+==================
+
+package views
+
+component C() {
+	<div>
+		<span>a</span>
+		// note between tags
+		//
+		<span>b</span>
+	</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (element
+          open_name: (tag_name)
+          (text)
+          close_name: (tag_name))
+        (comment)
+        (comment)
+        (element
+          open_name: (tag_name)
+          (text)
+          close_name: (tag_name))
+        close_name: (tag_name)))))
+
+==================
+mid-line // is literal text, not a comment
+==================
+
+package views
+
+component C() {
+	<p>text // literal slashes</p>
+	<p>// hi</p>
+	<p>{x} // after a hole</p>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (text)
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (text)
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (hole
+          (identifier))
+        (text)
+        close_name: (tag_name)))))
+
+==================
+bare // line comment in every child-content context
+==================
+
+package views
+
+component C(n int, items []string) {
+	// component body root
+	<>
+		// fragment children
+		<span>a</span>
+	</>
+	<p>{ if n > 0 {
+		// if body
+		<b>x</b>
+	} }</p>
+	<ul>{ for _, it := range items {
+		<li>{it}</li>
+		// for body
+	} }</ul>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier))
+      (parameter_declaration
+        name: (identifier)
+        type: (slice_type
+          element: (type_identifier))))
+    body: (component_body
+      (comment)
+      (fragment
+        (comment)
+        (element
+          open_name: (tag_name)
+          (text)
+          close_name: (tag_name)))
+      (element
+        open_name: (tag_name)
+        (control_flow
+          (keyword)
+          condition: (binary_expression
+            left: (identifier)
+            right: (int_literal))
+          (comment)
+          (element
+            open_name: (tag_name)
+            (text)
+            close_name: (tag_name)))
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (control_flow
+          (keyword)
+          condition: (range_clause
+            left: (expression_list
+              (identifier)
+              (identifier))
+            right: (identifier))
+          (element
+            open_name: (tag_name)
+            (hole
+              (identifier))
+            close_name: (tag_name))
+          (comment))
+        close_name: (tag_name)))))

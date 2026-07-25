@@ -199,6 +199,7 @@ module.exports = grammar(goGrammar, {
       $.embedded_attribute,
       $.ordered_attrs_attribute,
       $.composable_attribute,
+      $.markup_attribute,
       $.static_attribute,
       $.expr_attribute,
       $.bool_attribute,
@@ -347,6 +348,39 @@ module.exports = grammar(goGrammar, {
     // Bare-backtick values (`name=`foo``) stay a Go raw_string_literal.
     attribute_value_string: $ => token(seq('"', /[^"]*/, '"')),
 
+    // name={ <markup/> … } — markup passed as an attribute value (gsx's
+    // ast.MarkupAttr, a.k.a. a child prop / slot). gsx decides between markup
+    // and a Go expression with Babel's rule, in parser/markup.go
+    // parseAttrBraceValue: if the first non-space byte inside the braces is
+    // `<` AND what follows starts a tag (`startsTagAt`: an identifier start,
+    // `>` for a fragment, `?` for a PI, `/` for a close tag), the braces hold
+    // MARKUP CHILDREN — otherwise a Go expression. Mirrored here by requiring
+    // the value's FIRST child to be one of the `<`-leading child kinds; the
+    // rest is the full `_child` set (more elements, text, holes, control
+    // flow, comments). `<!DOCTYPE>`/`<!-- -->` are deliberately absent:
+    // startsTagAt does not accept `!`, so `name={<!-- x -->}` takes the Go
+    // expression path in gsx too.
+    //
+    // Precedence over `expr_attribute` (which is prec -1) makes a
+    // single-child `header={<span/>}` a markup slot rather than a `hole`
+    // wrapping an element literal — again matching gsx, where the Babel rule
+    // fires on child count 1 exactly as it does on 2+.
+    markup_attribute: $ => prec(1, seq(
+      field('name', $.attribute_name), '=',
+      '{', $._markup_attr_first, repeat($._child), '}',
+    )),
+    // prec(1) resolves the reduce/reduce conflict at `name={<span/>•}`:
+    // `element` can reduce to `_expression` (→ hole → expr_attribute) or to
+    // `_markup_attr_first` (→ markup_attribute). gsx's Babel rule says markup
+    // wins, so this arm is the higher-precedence reduction.
+    _markup_attr_first: $ => prec(1, choice(
+      $.raw_element,
+      $.element,
+      $.fragment,
+      $.marker,
+      $.marker_region,
+    )),
+
     // Reuses 2a's `hole` rule directly for the value — name={ expr }.
     expr_attribute: $ => prec(-1, seq(field('name', $.attribute_name), '=', field('value', $.hole))),
 
@@ -427,11 +461,36 @@ module.exports = grammar(goGrammar, {
       $.doctype,
       $.html_comment,
       $.content_comment,
+      alias($._bare_comment, $.comment),
       $.hole,
       $.go_block,
       $.control_flow,
       $.text,
     ),
+
+    // Bare `//` line comment in child content. gsx's rule (parser text lexer,
+    // see docs "Bare // line comments in child content"): in child position a
+    // `//` starts a source-only comment to end of line IFF every character
+    // before it on its source line is whitespace. Mid-line `//` is literal
+    // text — `<p>// hi</p>` and `hello // world` both render the slashes.
+    //
+    // The LEADING NEWLINE is part of the token: that is how a context-free
+    // lexer asserts "first non-whitespace on the line". Whitespace is an
+    // `extras` rule inherited from tree-sitter-go, so without the newline in
+    // the token the indentation would already have been consumed as extras
+    // and line-start would be unknowable by the time `//` is reached.
+    // Lexical prec 2 beats the whitespace extra (0) at the newline, so the
+    // token gets first refusal there and falls back to plain whitespace when
+    // no `//` follows. Aliased to Go's `comment` node so downstream queries
+    // (highlights/injections) need no new node kind.
+    //
+    // Known infidelity: gsx exempts `<pre>`/`<textarea>` subtrees (verbatim
+    // display content) from recognition. Threading a preserve flag through
+    // the child rules would mean duplicating every markup rule, so a
+    // line-start `//` inside `<pre>` is comment-shaped here. Pre-existing —
+    // Go's inherited `comment` extra did exactly the same before this rule —
+    // and cosmetic only (colour, never an ERROR node).
+    _bare_comment: $ => token(prec(2, /\r?\n[ \t]*\/\/[^\n]*/)),
 
     // <script>/<style> raw-text elements: bodies are NOT markup (braces are
     // literal). Interpolation is @{ expr } (at_hole), same as f/js/css
@@ -510,6 +569,17 @@ module.exports = grammar(goGrammar, {
       '{', repeat($._child), '}',
     ),
 
-    text: $ => token(prec(-1, /[^<{}]+/)),
+    // Child text. The first character is non-whitespace: leading inter-node
+    // whitespace is consumed by the `extras` whitespace rule anyway (it used
+    // to win on lexical precedence; now it wins because text simply cannot
+    // start there), so the matched extent is unchanged.
+    //
+    // Lexical prec 1 is load-bearing: it beats Go's inherited `comment`
+    // extra (prec 0) so a MID-LINE `//` in child content is text, per gsx.
+    // Without it `<p>// hi</p>` lexes `// hi</p>` as one Go comment and the
+    // element loses its close tag. Line-start `//` is still a comment — that
+    // is `_bare_comment` at prec 2, which matches from the newline before
+    // this token could start.
+    text: $ => token(prec(1, /[^\s<{}][^<{}]*/)),
   },
 });

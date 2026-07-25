@@ -7803,6 +7803,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "markup_attribute"
+        },
+        {
+          "type": "SYMBOL",
           "name": "static_attribute"
         },
         {
@@ -8556,6 +8560,75 @@
         ]
       }
     },
+    "markup_attribute": {
+      "type": "PREC",
+      "value": 1,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "FIELD",
+            "name": "name",
+            "content": {
+              "type": "SYMBOL",
+              "name": "attribute_name"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": "="
+          },
+          {
+            "type": "STRING",
+            "value": "{"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_markup_attr_first"
+          },
+          {
+            "type": "REPEAT",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_child"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": "}"
+          }
+        ]
+      }
+    },
+    "_markup_attr_first": {
+      "type": "PREC",
+      "value": 1,
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "raw_element"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "element"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "fragment"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "marker"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "marker_region"
+          }
+        ]
+      }
+    },
     "expr_attribute": {
       "type": "PREC",
       "value": -1,
@@ -8997,6 +9070,15 @@
           "name": "content_comment"
         },
         {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_bare_comment"
+          },
+          "named": true,
+          "value": "comment"
+        },
+        {
           "type": "SYMBOL",
           "name": "hole"
         },
@@ -9013,6 +9095,17 @@
           "name": "text"
         }
       ]
+    },
+    "_bare_comment": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 2,
+        "content": {
+          "type": "PATTERN",
+          "value": "\\r?\\n[ \\t]*\\/\\/[^\\n]*"
+        }
+      }
     },
     "raw_element": {
       "type": "SEQ",
@@ -9462,10 +9555,10 @@
       "type": "TOKEN",
       "content": {
         "type": "PREC",
-        "value": -1,
+        "value": 1,
         "content": {
           "type": "PATTERN",
-          "value": "[^<{}]+"
+          "value": "[^\\s<{}][^<{}]*"
         }
       }
     }
