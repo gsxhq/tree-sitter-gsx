@@ -1,0 +1,288 @@
+==================
+bare // at line start between tags is a line_comment node
+==================
+
+package main
+func f() {
+	var x = <div>
+		<span>x</span>
+		// between tags comment
+		<span>y</span>
+	</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (element
+                  open_name: (tag_name)
+                  (text)
+                  close_name: (tag_name))
+                (line_comment)
+                (element
+                  open_name: (tag_name)
+                  (text)
+                  close_name: (tag_name))
+                close_name: (tag_name)))))))))
+
+==================
+mid-line // (preceded by real text on the same line) stays literal text
+==================
+
+package main
+func f() {
+	var x = <div>hello // not a comment</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (text)
+                close_name: (tag_name)))))))))
+
+==================
+// as the first (and only) child of an element, indented on its own line
+==================
+
+package main
+func f() {
+	var x = <div>
+		// only a comment
+	</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (line_comment)
+                close_name: (tag_name)))))))))
+
+==================
+ACCEPTED APPROXIMATION — bare // inside <pre> is still highlighted as a
+comment, even though the real gsx parser (parser/children.go) treats
+<pre>/<textarea> subtrees as verbatim text and never strips it. tree-sitter
+has no notion of "this element is <pre>, disable comment scanning in its
+subtree" (_child is shared by every element uniformly), so it cannot see
+that context. Divergence accepted: it only affects editor coloring, never
+generated output (tree-sitter never runs at build time).
+==================
+
+package main
+func f() {
+	var x = <pre>
+		// looks like a comment, stays verbatim in the real parser
+	</pre>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (line_comment)
+                close_name: (tag_name)))))))))
+
+==================
+// immediately after a closing tag, with no newline in between, is TEXT —
+it is not first-non-whitespace on its line. This was the approximation gap
+line_comment originally shipped with: Go's inherited `comment` extra
+swallowed it. Closed by raising `text` above that extra lexically (grammar.js)
+rather than by the external-scanner surgery first assumed. Go's comment extra
+is untouched and still serves real Go code (function bodies, go_block,
+attribute values) — `text` is simply not a valid token in those states.
+==================
+
+package main
+func f() {
+	var x = <div><span>x</span>// immediate, same line
+	</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (element
+                  open_name: (tag_name)
+                  (text)
+                  close_name: (tag_name))
+                (text)
+                close_name: (tag_name)))))))))
+
+==================
+// as an element's FIRST child token on a line that already has content —
+still text, not a comment. This is the case the authoritative corpus caught
+(comments/bare_midline_text): before `text` outranked Go's `comment` extra,
+`// hi</p>` lexed as ONE comment that ate the close tag and collapsed the
+element into an ERROR node.
+==================
+
+package views
+
+component C() {
+	<p>text // literal slashes</p>
+	<p>// hi</p>
+	<p>{x} // after a hole</p>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (text)
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (text)
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (hole
+          (identifier))
+        (text)
+        close_name: (tag_name)))))
+
+==================
+line_comment in every child-content context: component body root, fragment
+children, and control-flow bodies
+==================
+
+package views
+
+component C(n int, items []string) {
+	// component body root
+	<>
+		// fragment children
+		<span>a</span>
+	</>
+	<p>{ if n > 0 {
+		// if body
+		<b>x</b>
+	} }</p>
+	<ul>{ for _, it := range items {
+		<li>{it}</li>
+		// for body
+	} }</ul>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier))
+      (parameter_declaration
+        name: (identifier)
+        type: (slice_type
+          element: (type_identifier))))
+    body: (component_body
+      (line_comment)
+      (fragment
+        (line_comment)
+        (element
+          open_name: (tag_name)
+          (text)
+          close_name: (tag_name)))
+      (element
+        open_name: (tag_name)
+        (control_flow
+          (keyword)
+          condition: (binary_expression
+            left: (identifier)
+            right: (int_literal))
+          (line_comment)
+          (element
+            open_name: (tag_name)
+            (text)
+            close_name: (tag_name)))
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (control_flow
+          (keyword)
+          condition: (range_clause
+            left: (expression_list
+              (identifier)
+              (identifier))
+            right: (identifier))
+          (element
+            open_name: (tag_name)
+            (hole
+              (identifier))
+            close_name: (tag_name))
+          (line_comment))
+        close_name: (tag_name)))))

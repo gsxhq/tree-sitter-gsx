@@ -9070,13 +9070,8 @@
           "name": "content_comment"
         },
         {
-          "type": "ALIAS",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_bare_comment"
-          },
-          "named": true,
-          "value": "comment"
+          "type": "SYMBOL",
+          "name": "line_comment"
         },
         {
           "type": "SYMBOL",
@@ -9096,14 +9091,27 @@
         }
       ]
     },
-    "_bare_comment": {
+    "line_comment": {
       "type": "TOKEN",
       "content": {
         "type": "PREC",
         "value": 2,
         "content": {
-          "type": "PATTERN",
-          "value": "\\r?\\n[ \\t]*\\/\\/[^\\n]*"
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "PATTERN",
+              "value": "[ \\t]*\\r?\\n[ \\t\\r\\n]*"
+            },
+            {
+              "type": "STRING",
+              "value": "//"
+            },
+            {
+              "type": "PATTERN",
+              "value": "[^\\n]*"
+            }
+          ]
         }
       }
     },
@@ -9558,7 +9566,7 @@
         "value": 1,
         "content": {
           "type": "PATTERN",
-          "value": "[^\\s<{}][^<{}]*"
+          "value": "[^ \\t\\r\\n<{}][^<{}]*"
         }
       }
     }

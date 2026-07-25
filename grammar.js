@@ -461,36 +461,46 @@ module.exports = grammar(goGrammar, {
       $.doctype,
       $.html_comment,
       $.content_comment,
-      alias($._bare_comment, $.comment),
+      $.line_comment,
       $.hole,
       $.go_block,
       $.control_flow,
       $.text,
     ),
 
-    // Bare `//` line comment in child content. gsx's rule (parser text lexer,
-    // see docs "Bare // line comments in child content"): in child position a
-    // `//` starts a source-only comment to end of line IFF every character
-    // before it on its source line is whitespace. Mid-line `//` is literal
-    // text — `<p>// hi</p>` and `hello // world` both render the slashes.
+    // Bare `//` line comment in child content: `//` that is the first
+    // non-whitespace on its source line runs to end of line (the real gsx
+    // parser, parser/children.go, strips it before rendering — it never
+    // reaches the DOM). Mid-line `//` (anything else precedes it on the same
+    // line) is literal text, handled by falling through to `text` below.
     //
-    // The LEADING NEWLINE is part of the token: that is how a context-free
-    // lexer asserts "first non-whitespace on the line". Whitespace is an
-    // `extras` rule inherited from tree-sitter-go, so without the newline in
-    // the token the indentation would already have been consumed as extras
-    // and line-start would be unknowable by the time `//` is reached.
-    // Lexical prec 2 beats the whitespace extra (0) at the newline, so the
-    // token gets first refusal there and falls back to plain whitespace when
-    // no `//` follows. Aliased to Go's `comment` node so downstream queries
-    // (highlights/injections) need no new node kind.
+    // tree-sitter has no lookbehind, so "line start" is approximated as
+    // "preceded, within this token, by whitespace that contains a newline" —
+    // the leading `\n`-containing run is folded INTO the token so the DFA can
+    // even begin matching at that position. It outranks the whitespace extra
+    // (prec 0), so it gets first refusal at the newline and falls back to
+    // plain whitespace when no `//` follows.
+    //
+    // Lexical prec 2 — one above `text` — is load-bearing. `text` starts one
+    // position later (at the `//`, since the newline is skippable extra) and
+    // runs further (to the next `<`), so on equal precedence tree-sitter
+    // picks `text` for being the longer match and the comment disappears.
+    // Precedence beats length, so this must stay strictly above `text`.
+    //
+    // The converse half of the rule — a mid-line `//` staying literal text
+    // even when it is the first token of a child — lives on `text`, which
+    // outranks Go's inherited `comment` extra. See the note there.
     //
     // Known infidelity: gsx exempts `<pre>`/`<textarea>` subtrees (verbatim
     // display content) from recognition. Threading a preserve flag through
     // the child rules would mean duplicating every markup rule, so a
-    // line-start `//` inside `<pre>` is comment-shaped here. Pre-existing —
-    // Go's inherited `comment` extra did exactly the same before this rule —
-    // and cosmetic only (colour, never an ERROR node).
-    _bare_comment: $ => token(prec(2, /\r?\n[ \t]*\/\/[^\n]*/)),
+    // line-start `//` inside `<pre>` is comment-shaped here. Cosmetic only
+    // (colour, never an ERROR node) — pinned in test/corpus/line_comments.txt.
+    line_comment: $ => token(prec(2, seq(
+      /[ \t]*\r?\n[ \t\r\n]*/,
+      '//',
+      /[^\n]*/,
+    ))),
 
     // <script>/<style> raw-text elements: bodies are NOT markup (braces are
     // literal). Interpolation is @{ expr } (at_hole), same as f/js/css
@@ -569,17 +579,31 @@ module.exports = grammar(goGrammar, {
       '{', repeat($._child), '}',
     ),
 
-    // Child text. The first character is non-whitespace: leading inter-node
-    // whitespace is consumed by the `extras` whitespace rule anyway (it used
-    // to win on lexical precedence; now it wins because text simply cannot
-    // start there), so the matched extent is unchanged.
+    // Child text. The first character class is spelled out longhand
+    // (`[^ \t\r\n<{}]`) rather than with `\s`: tree-sitter SILENTLY DROPS an
+    // `\s` escape inside a negated character class, so `[^\s<{}]` compiles to
+    // plain `[^<{}]` and the constraint vanishes. Verified by node extents —
+    // with `\s` the token started on the preceding newline.
+    //
+    // That first character must be non-whitespace so leading inter-node
+    // whitespace still goes to the `extras` whitespace rule. It used to get
+    // there on lexical precedence (text was prec -1); now text outranks the
+    // extra, so the character class is the only thing keeping the matched
+    // extent unchanged.
     //
     // Lexical prec 1 is load-bearing: it beats Go's inherited `comment`
     // extra (prec 0) so a MID-LINE `//` in child content is text, per gsx.
     // Without it `<p>// hi</p>` lexes `// hi</p>` as one Go comment and the
-    // element loses its close tag. Line-start `//` is still a comment — that
-    // is `_bare_comment` at prec 2, which matches from the newline before
-    // this token could start.
-    text: $ => token(prec(1, /[^\s<{}][^<{}]*/)),
+    // element loses its close tag entirely. This is the other half of the
+    // `line_comment` rule, and it also closes the approximation gap that
+    // rule shipped with: `<span>x</span>// same line` is text now, not a
+    // comment. Go's `comment` extra is untouched, so real Go code (function
+    // bodies, go_block, attribute values) keeps its comments — `text` is
+    // simply not a valid token in those states.
+    //
+    // Line-start `//` is still a comment: `line_comment` folds the preceding
+    // newline into its own token, so it starts matching one position earlier
+    // than `text` can.
+    text: $ => token(prec(1, /[^ \t\r\n<{}][^<{}]*/)),
   },
 });

@@ -156,6 +156,7 @@
 ; Comments in markup.
 (html_comment) @comment
 (content_comment) @comment
+(line_comment) @comment
 (doctype) @keyword.directive
 
 ; Markup text content (between tags) — plain literal text, left uncolored so it

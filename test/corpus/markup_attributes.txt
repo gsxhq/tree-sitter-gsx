@@ -64,7 +64,7 @@ component C(name string) {
               open_name: (tag_name)
               (text)
               close_name: (tag_name))
-            (comment)
+            (line_comment)
             (element
               open_name: (tag_name)
               (text)
