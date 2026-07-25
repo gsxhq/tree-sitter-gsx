@@ -604,6 +604,24 @@ module.exports = grammar(goGrammar, {
     // Line-start `//` is still a comment: `line_comment` folds the preceding
     // newline into its own token, so it starts matching one position earlier
     // than `text` can.
+    //
+    // KNOWN REMAINING GAP, pinned by TestTextTokenExtent_LeadingWhitespace
+    // (token_extents_test.go): despite the correct longhand spelling above,
+    // `text`'s reported extent STILL includes leading whitespace in the
+    // generated parser — the paragraph two above ("leading inter-node
+    // whitespace still goes to extras") does not currently hold. Root cause
+    // is not the character class: an isolated reproduction with only a
+    // `text`-shaped rule excludes leading whitespace correctly, but adding a
+    // `line_comment`-shaped competitor (a rule whose OWN pattern opens on a
+    // whitespace-then-newline run, at higher lexical precedence) reproduces
+    // the swallow — even on input with no newline at all, and identically
+    // whether `text`'s first-char class is unrestricted, the buggy `\s`
+    // form, or this longhand form. The two rules' automatons share DFA
+    // states at the shared `_child` lex position, and `text` inherits
+    // whitespace `line_comment` optimistically consumed while failing to
+    // find a `//`. Fixing this for real likely needs `text` off the regex
+    // lexer entirely (an external scanner, like `raw_text`/`embedded_text`
+    // already are) — not attempted here; not a `\s`-class problem.
     text: $ => token(prec(1, /[^ \t\r\n<{}][^<{}]*/)),
   },
 });
