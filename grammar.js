@@ -385,10 +385,45 @@ module.exports = grammar(goGrammar, {
       token(seq('<', '/', '>')),
     ),
 
+    // Processing instructions: gsx markup the runtime never renders as an
+    // element, for client-side patching (see parser/markup.go parsePI).
+    // `marker`/`start`/`end` are bare string-literal tokens (not a
+    // tag_name-shaped token), so tree-sitter's keyword extraction (this
+    // grammar inherits `word: $ => $.identifier` from tree-sitter-go) keeps
+    // them from matching a longer identifier prefix — `<?markerx name="a">`
+    // does not collapse into `marker` + a bogus `x` attribute, and an
+    // ordinary Go identifier named `start`/`end`/`marker` elsewhere is
+    // unaffected, mirroring how `component`/`if`/`for`/`switch` already
+    // coexist with identifiers of the same spelling. Only `static_attribute`/
+    // `expr_attribute` are valid here (not the full `attribute` choice):
+    // parsePIName rejects a bare bool `name`, a spread, etc., matching
+    // parser/markup.go's own switch over StaticAttr/ExprAttr.
+    //
+    // <?marker name=VALUE> — a void placeholder, no children.
+    marker: $ => seq(
+      token(seq('<', '?')), alias('marker', $.pi_target),
+      field('name', choice($.static_attribute, $.expr_attribute)),
+      '>',
+    ),
+
+    // <?start name=VALUE> …children… <?end> — a region. Regions nest: each
+    // `<?end>` closes its nearest open `<?start>` (parseChildrenTerm), which
+    // repeat($._child) mirrors structurally the same way it does for
+    // element/fragment bodies. `<?end>` takes no attributes.
+    marker_region: $ => seq(
+      token(seq('<', '?')), alias('start', $.pi_target),
+      field('name', choice($.static_attribute, $.expr_attribute)),
+      '>',
+      repeat($._child),
+      token(seq('<', '?')), alias('end', $.pi_target), '>',
+    ),
+
     _child: $ => choice(
       $.raw_element,
       $.element,
       $.fragment,
+      $.marker,
+      $.marker_region,
       $.doctype,
       $.html_comment,
       $.content_comment,

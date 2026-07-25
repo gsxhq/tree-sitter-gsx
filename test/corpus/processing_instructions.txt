@@ -1,0 +1,130 @@
+==================
+void marker with a static name
+==================
+
+package views
+
+component Page() {
+	<div><?marker name="results"></div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (marker
+          (pi_target)
+          name: (static_attribute
+            name: (attribute_name)
+            value: (attribute_value_string)))
+        close_name: (tag_name)))))
+
+==================
+void marker with an expression name carrying a pipeline stage
+==================
+
+package views
+
+component Page(id string) {
+	<?marker name={id |> upper}>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (marker
+        (pi_target)
+        name: (expr_attribute
+          name: (attribute_name)
+          value: (hole
+            (identifier)
+            (identifier)))))))
+
+==================
+region: <?start>...<?end> wraps children
+==================
+
+package views
+
+component Feed() {
+	<?start name="feed">
+		<li>Loading…</li>
+	<?end>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (marker_region
+        (pi_target)
+        name: (static_attribute
+          name: (attribute_name)
+          value: (attribute_value_string))
+        (element
+          open_name: (tag_name)
+          (text)
+          close_name: (tag_name))
+        (pi_target)))))
+
+==================
+nested regions: each <?end> closes its nearest open <?start>
+==================
+
+package views
+
+component Page() {
+	<?start name="outer">
+		<?start name="inner">
+			<?marker name="leaf">
+		<?end>
+	<?end>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (marker_region
+        (pi_target)
+        name: (static_attribute
+          name: (attribute_name)
+          value: (attribute_value_string))
+        (marker_region
+          (pi_target)
+          name: (static_attribute
+            name: (attribute_name)
+            value: (attribute_value_string))
+          (marker
+            (pi_target)
+            name: (static_attribute
+              name: (attribute_name)
+              value: (attribute_value_string)))
+          (pi_target))
+        (pi_target)))))
