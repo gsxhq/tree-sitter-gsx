@@ -504,6 +504,10 @@
           "named": true
         },
         {
+          "type": "markup_attribute",
+          "named": true
+        },
+        {
           "type": "ordered_attrs_attribute",
           "named": true
         },
@@ -1083,6 +1087,14 @@
           "named": true
         },
         {
+          "type": "marker",
+          "named": true
+        },
+        {
+          "type": "marker_region",
+          "named": true
+        },
+        {
           "type": "raw_element",
           "named": true
         },
@@ -1490,6 +1502,14 @@
           "named": true
         },
         {
+          "type": "marker",
+          "named": true
+        },
+        {
+          "type": "marker_region",
+          "named": true
+        },
+        {
           "type": "raw_element",
           "named": true
         },
@@ -1645,6 +1665,14 @@
           "named": true
         },
         {
+          "type": "marker",
+          "named": true
+        },
+        {
+          "type": "marker_region",
+          "named": true
+        },
+        {
           "type": "raw_element",
           "named": true
         },
@@ -1738,6 +1766,14 @@
         },
         {
           "type": "line_comment",
+          "named": true
+        },
+        {
+          "type": "marker",
+          "named": true
+        },
+        {
+          "type": "marker_region",
           "named": true
         },
         {
@@ -2177,6 +2213,14 @@
         },
         {
           "type": "line_comment",
+          "named": true
+        },
+        {
+          "type": "marker",
+          "named": true
+        },
+        {
+          "type": "marker_region",
           "named": true
         },
         {
@@ -2759,6 +2803,192 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "marker",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "expr_attribute",
+            "named": true
+          },
+          {
+            "type": "static_attribute",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "pi_target",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "marker_region",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "expr_attribute",
+            "named": true
+          },
+          {
+            "type": "static_attribute",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "content_comment",
+          "named": true
+        },
+        {
+          "type": "control_flow",
+          "named": true
+        },
+        {
+          "type": "doctype",
+          "named": true
+        },
+        {
+          "type": "element",
+          "named": true
+        },
+        {
+          "type": "fragment",
+          "named": true
+        },
+        {
+          "type": "go_block",
+          "named": true
+        },
+        {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "html_comment",
+          "named": true
+        },
+        {
+          "type": "line_comment",
+          "named": true
+        },
+        {
+          "type": "marker",
+          "named": true
+        },
+        {
+          "type": "marker_region",
+          "named": true
+        },
+        {
+          "type": "pi_target",
+          "named": true
+        },
+        {
+          "type": "raw_element",
+          "named": true
+        },
+        {
+          "type": "text",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "markup_attribute",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "attribute_name",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "content_comment",
+          "named": true
+        },
+        {
+          "type": "control_flow",
+          "named": true
+        },
+        {
+          "type": "doctype",
+          "named": true
+        },
+        {
+          "type": "element",
+          "named": true
+        },
+        {
+          "type": "fragment",
+          "named": true
+        },
+        {
+          "type": "go_block",
+          "named": true
+        },
+        {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "html_comment",
+          "named": true
+        },
+        {
+          "type": "line_comment",
+          "named": true
+        },
+        {
+          "type": "marker",
+          "named": true
+        },
+        {
+          "type": "marker_region",
+          "named": true
+        },
+        {
+          "type": "raw_element",
+          "named": true
+        },
+        {
+          "type": "text",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -4329,6 +4559,10 @@
   },
   {
     "type": "package_identifier",
+    "named": true
+  },
+  {
+    "type": "pi_target",
     "named": true
   },
   {

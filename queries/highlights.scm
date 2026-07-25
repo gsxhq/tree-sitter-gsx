@@ -95,6 +95,19 @@
 (raw_element close_name: (tag_name) @tag)
 (raw_text) @none
 
+; Processing instructions: <?marker name=…> / <?start name=…>…<?end>. The
+; target (marker/start/end) reads as @keyword.directive rather than @tag —
+; same treatment as (doctype) @keyword.directive below: a PI is directive-like
+; markup gsx never renders as an element, not a real tag, and this keeps it
+; visually distinct from both @tag (real elements) and @keyword.conditional
+; (control-flow). One pattern per node covers both pi_target children of a
+; marker_region (the opening `start` and the closing `end`) since neither is
+; a named field. The leading `<?` opener is a composite token like fragment's
+; `<>`/`</>` just below — not individually queryable — so it stays uncolored;
+; the closing `>` already reads as @tag.delimiter via the generic rule below.
+(marker (pi_target) @keyword.directive)
+(marker_region (pi_target) @keyword.directive)
+
 ; Markup tag punctuation. (Fragment delimiters <>/</> are single composite
 ; tokens, not queryable as string literals, so they're left uncolored.)
 [

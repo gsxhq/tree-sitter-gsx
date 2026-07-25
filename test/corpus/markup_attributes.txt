@@ -1,0 +1,158 @@
+==================
+markup attribute: single element child prop
+==================
+
+package views
+
+component C() {
+	<Card header={<h1>Title</h1>}/>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (element
+        name: (tag_name)
+        (attribute
+          (markup_attribute
+            name: (attribute_name)
+            (element
+              open_name: (tag_name)
+              (text)
+              close_name: (tag_name))))))))
+
+==================
+markup attribute: several children (elements, text, hole, bare comment)
+==================
+
+package views
+
+component C(name string) {
+	<Card header={
+		<b>a</b>
+		// slot note
+		<i>b</i>
+		plain text
+		{name}
+	}/>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (element
+        name: (tag_name)
+        (attribute
+          (markup_attribute
+            name: (attribute_name)
+            (element
+              open_name: (tag_name)
+              (text)
+              close_name: (tag_name))
+            (line_comment)
+            (element
+              open_name: (tag_name)
+              (text)
+              close_name: (tag_name))
+            (text)
+            (hole
+              (identifier))))))))
+
+==================
+markup attribute: fragment and processing-instruction values
+==================
+
+package views
+
+component C() {
+	<Card header={<>x</>} body={<?marker name="m">}/>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (element
+        name: (tag_name)
+        (attribute
+          (markup_attribute
+            name: (attribute_name)
+            (fragment
+              (text))))
+        (attribute
+          (markup_attribute
+            name: (attribute_name)
+            (marker
+              (pi_target)
+              name: (static_attribute
+                name: (attribute_name)
+                value: (attribute_value_string)))))))))
+
+==================
+a brace value that does not start a tag stays a Go expression
+==================
+
+package views
+
+component C(a int, b int) {
+	<div data={fn(a, b)} title={"<not a tag>"} note={<-ch}/>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier))
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (element
+        name: (tag_name)
+        (attribute
+          (expr_attribute
+            name: (attribute_name)
+            value: (hole
+              (call_expression
+                function: (identifier)
+                arguments: (argument_list
+                  (identifier)
+                  (identifier))))))
+        (attribute
+          (expr_attribute
+            name: (attribute_name)
+            value: (hole
+              (interpreted_string_literal
+                (interpreted_string_literal_content)))))
+        (attribute
+          (expr_attribute
+            name: (attribute_name)
+            value: (hole
+              (unary_expression
+                operand: (identifier)))))))))

@@ -133,16 +133,13 @@ func f() {
                 close_name: (tag_name)))))))))
 
 ==================
-PRE-EXISTING QUIRK, not introduced by line_comment — // immediately after a
-closing tag with no newline in between is still swallowed by Go's inherited
-`comment` extra, even though it is not first-non-whitespace on its line. Go's
-own `//`-to-EOL comment stays in `extras` unchanged (needed for real Go code:
-function bodies, go_block, attribute values, …) and it beats `text`
-(deliberately low precedence, see grammar.js) at ANY child-token boundary,
-not only ones preceded by a newline. Fixing this would mean scoping Go's
-comment extra out of markup-child position entirely (an external-scanner
-change, not attempted here) — accepted as a documented approximation gap,
-distinct from the line-start rule this file otherwise pins.
+// immediately after a closing tag, with no newline in between, is TEXT —
+it is not first-non-whitespace on its line. This was the approximation gap
+line_comment originally shipped with: Go's inherited `comment` extra
+swallowed it. Closed by raising `text` above that extra lexically (grammar.js)
+rather than by the external-scanner surgery first assumed. Go's comment extra
+is untouched and still serves real Go code (function bodies, go_block,
+attribute values) — `text` is simply not a valid token in those states.
 ==================
 
 package main
@@ -171,5 +168,121 @@ func f() {
                   open_name: (tag_name)
                   (text)
                   close_name: (tag_name))
-                (comment)
+                (text)
                 close_name: (tag_name)))))))))
+
+==================
+// as an element's FIRST child token on a line that already has content —
+still text, not a comment. This is the case the authoritative corpus caught
+(comments/bare_midline_text): before `text` outranked Go's `comment` extra,
+`// hi</p>` lexed as ONE comment that ate the close tag and collapsed the
+element into an ERROR node.
+==================
+
+package views
+
+component C() {
+	<p>text // literal slashes</p>
+	<p>// hi</p>
+	<p>{x} // after a hole</p>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (text)
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (text)
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (hole
+          (identifier))
+        (text)
+        close_name: (tag_name)))))
+
+==================
+line_comment in every child-content context: component body root, fragment
+children, and control-flow bodies
+==================
+
+package views
+
+component C(n int, items []string) {
+	// component body root
+	<>
+		// fragment children
+		<span>a</span>
+	</>
+	<p>{ if n > 0 {
+		// if body
+		<b>x</b>
+	} }</p>
+	<ul>{ for _, it := range items {
+		<li>{it}</li>
+		// for body
+	} }</ul>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier))
+      (parameter_declaration
+        name: (identifier)
+        type: (slice_type
+          element: (type_identifier))))
+    body: (component_body
+      (line_comment)
+      (fragment
+        (line_comment)
+        (element
+          open_name: (tag_name)
+          (text)
+          close_name: (tag_name)))
+      (element
+        open_name: (tag_name)
+        (control_flow
+          (keyword)
+          condition: (binary_expression
+            left: (identifier)
+            right: (int_literal))
+          (line_comment)
+          (element
+            open_name: (tag_name)
+            (text)
+            close_name: (tag_name)))
+        close_name: (tag_name))
+      (element
+        open_name: (tag_name)
+        (control_flow
+          (keyword)
+          condition: (range_clause
+            left: (expression_list
+              (identifier)
+              (identifier))
+            right: (identifier))
+          (element
+            open_name: (tag_name)
+            (hole
+              (identifier))
+            close_name: (tag_name))
+          (line_comment))
+        close_name: (tag_name)))))
