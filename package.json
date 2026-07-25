@@ -11,6 +11,7 @@
     "generate": "tree-sitter generate",
     "test": "tree-sitter test",
     "sync:authoritative": "node scripts/sync-authoritative-corpus.mjs",
-    "test:authoritative": "node scripts/test-authoritative.mjs"
+    "test:authoritative": "node scripts/test-authoritative.mjs",
+    "test:go": "go test -a ./..."
   }
 }

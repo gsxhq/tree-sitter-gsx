@@ -141,6 +141,20 @@ Parse all examples (expect exit 0 for each):
 for f in test/examples/*.gsx; do npx tree-sitter parse -q "$f"; done
 ```
 
+The Go module (`queries_test.go`, `bindings/go/`) pins the highlight/injection
+queries to the generated parser via cgo, which `#include`s `src/parser.c`
+from outside the package directory — the layout every official tree-sitter
+grammar binding uses. **Go's build cache does not treat that `#include` as a
+dependency**, so after `tree-sitter generate` changes `src/parser.c`, a plain
+`go test ./...` can report a stale, cached PASS against the *old* parser
+until something forces a real recompile. Always run the Go gate via:
+
+```bash
+npm run test:go   # go test -a ./... — forces a real rebuild, not a cached one
+```
+
+not bare `go test ./...`, right after regenerating.
+
 ## Status
 
 v1: highlighting for Neovim (native; see above), Helix/Zed, and GitHub
