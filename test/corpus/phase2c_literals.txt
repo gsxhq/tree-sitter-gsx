@@ -473,3 +473,87 @@ component C() {
                 (at_hole
                   (identifier))
                 (embedded_text)))))))))
+
+================================================================================
+literal arms and literal parts: css` in style={}, f` in class={} (incl. value forms)
+================================================================================
+
+component C(n int, w string, v string) {
+	<div style={ switch n { case 1: css`a: @{w}` default: css`b: @{w}` } } class={ "base", f`btn-@{v}`, if n > 0 { f`n-@{v}` } else { "off" } }>x</div>
+}
+
+---
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier))
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier))
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (attribute
+          (composable_attribute
+            name: (attribute_name)
+            (composable_first_part
+              (class_value_form
+                (class_switch_form
+                  (keyword)
+                  condition: (identifier)
+                  (class_switch_case
+                    (keyword)
+                    (int_literal)
+                    (class_part
+                      expr: (embedded_css_literal
+                        (embedded_open)
+                        (embedded_text)
+                        (at_hole
+                          (identifier)))))
+                  (class_switch_case
+                    (keyword)
+                    (class_part
+                      expr: (embedded_css_literal
+                        (embedded_open)
+                        (embedded_text)
+                        (at_hole
+                          (identifier))))))))))
+        (attribute
+          (composable_attribute
+            name: (attribute_name)
+            (class_part
+              expr: (interpreted_string_literal
+                (interpreted_string_literal_content)))
+            (class_part
+              expr: (embedded_f_literal
+                (embedded_open)
+                (embedded_text)
+                (at_hole
+                  (identifier))))
+            (class_part
+              (class_value_form
+                (class_if_form
+                  (keyword)
+                  condition: (binary_expression
+                    left: (identifier)
+                    right: (int_literal))
+                  (class_part
+                    expr: (embedded_f_literal
+                      (embedded_open)
+                      (embedded_text)
+                      (at_hole
+                        (identifier))))
+                  (class_else_clause
+                    (keyword)
+                    (class_part
+                      expr: (interpreted_string_literal
+                        (interpreted_string_literal_content)))))))))
+        (text)
+        close_name: (tag_name)))))

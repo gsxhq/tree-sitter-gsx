@@ -486,3 +486,152 @@ func f() {
                   (static_attribute
                     name: (attribute_name)
                     value: (attribute_value_string)))))))))))
+
+================================================================================
+in-tag switch attribute: tagged, multi-value case list, default
+================================================================================
+
+component C(n int) {
+	<div { switch n { case 1: data-one="y" case 2, 3: data-two="y" default: data-other="y" } }>x</div>
+}
+
+---
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (attribute
+          (switch_attribute
+            (keyword)
+            condition: (identifier)
+            (attribute_case_clause
+              (keyword)
+              (int_literal)
+              (attribute
+                (static_attribute
+                  name: (attribute_name)
+                  value: (attribute_value_string))))
+            (attribute_case_clause
+              (keyword)
+              (int_literal)
+              (int_literal)
+              (attribute
+                (static_attribute
+                  name: (attribute_name)
+                  value: (attribute_value_string))))
+            (attribute_case_clause
+              (keyword)
+              (attribute
+                (static_attribute
+                  name: (attribute_name)
+                  value: (attribute_value_string))))))
+        (text)
+        close_name: (tag_name)))))
+
+================================================================================
+tagless switch attribute, followed by an ordinary attribute
+================================================================================
+
+component C(n int) {
+	<div { switch { case n > 5: data-big="y" default: data-small="y" } } id="b">x</div>
+}
+
+---
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (attribute
+          (switch_attribute
+            (keyword)
+            (attribute_case_clause
+              (keyword)
+              (binary_expression
+                left: (identifier)
+                right: (int_literal))
+              (attribute
+                (static_attribute
+                  name: (attribute_name)
+                  value: (attribute_value_string))))
+            (attribute_case_clause
+              (keyword)
+              (attribute
+                (static_attribute
+                  name: (attribute_name)
+                  value: (attribute_value_string))))))
+        (attribute
+          (static_attribute
+            name: (attribute_name)
+            value: (attribute_value_string)))
+        (text)
+        close_name: (tag_name)))))
+
+================================================================================
+switch attribute arms nesting a switch attribute and a conditional attribute
+================================================================================
+
+component C(n int, m int) {
+	<div { switch n { case 1: { switch m { case 2: data-m="y" } } default: { if m > 0 { data-p="y" } } } }>x</div>
+}
+
+---
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier))
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (element
+        open_name: (tag_name)
+        (attribute
+          (switch_attribute
+            (keyword)
+            condition: (identifier)
+            (attribute_case_clause
+              (keyword)
+              (int_literal)
+              (attribute
+                (switch_attribute
+                  (keyword)
+                  condition: (identifier)
+                  (attribute_case_clause
+                    (keyword)
+                    (int_literal)
+                    (attribute
+                      (static_attribute
+                        name: (attribute_name)
+                        value: (attribute_value_string)))))))
+            (attribute_case_clause
+              (keyword)
+              (attribute
+                (conditional_attribute
+                  (keyword)
+                  condition: (binary_expression
+                    left: (identifier)
+                    right: (int_literal))
+                  (attribute
+                    (static_attribute
+                      name: (attribute_name)
+                      value: (attribute_value_string))))))))
+        (text)
+        close_name: (tag_name)))))
