@@ -124,34 +124,39 @@ func TestInjectionsDoNotCombineLiterals(t *testing.T) {
 		// query source region for this pattern.
 		start := q.StartByteForPattern(pattern)
 		end := q.EndByteForPattern(pattern)
-		src := string(treesittergsx.Injections)[start:end]
-		isLiteral := strings.Contains(src, "embedded_js_literal") || strings.Contains(src, "embedded_css_literal")
+		// A pattern's byte range includes the comments preceding it, and those
+		// comments name the very node kinds being matched — strip them so the
+		// checks below read the pattern itself, not prose about it.
+		src := stripQueryComments(string(treesittergsx.Injections)[start:end])
+		isLiteral := strings.Contains(src, "embedded_js_literal")
 		isRawElement := strings.Contains(src, "raw_element")
 		switch {
 		case isLiteral && combined:
 			t.Errorf("pattern %d injects an embedded literal WITH injection.combined; sibling literals will be parsed as one document:\n%s", pattern, src)
+		case strings.Contains(src, "embedded_css_literal"):
+			t.Errorf("pattern %d injects a css`` literal; its body is a declaration list, which tree-sitter-css can only parse as an incomplete rule (ERROR node + @tag instead of @property):\n%s", pattern, src)
 		case isRawElement && !combined:
 			t.Errorf("pattern %d injects a raw_element WITHOUT injection.combined; its chunks are one document:\n%s", pattern, src)
 		}
 	}
 }
 
-// TestInjectionsYieldOnePerLiteral is the behavioural counterpart: three css
-// literals in one element must produce three separate injection contents, each
-// spanning only its own literal body.
-func TestInjectionsYieldOnePerLiteral(t *testing.T) {
+// TestCssLiteralsAreNotInjected pins the decision NOT to inject css`…`
+// literals. Their body is a declaration list, but tree-sitter-css's root rule
+// is `stylesheet`, so a bare `aspect-ratio: 16 / 9` is an incomplete rule:
+// injecting it put an ERROR node over correct source and captured the property
+// as @tag (a selector) rather than @property. gsx's own highlights.scm already
+// colours the body @string.special, which reads cleanly and never errors.
+//
+// <style> elements keep their injection — that content really is a stylesheet.
+func TestCssLiteralsAreNotInjected(t *testing.T) {
 	lang := tree_sitter.NewLanguage(tree_sitter_gsx.Language())
 	p := tree_sitter.NewParser()
 	defer p.Close()
 	if err := p.SetLanguage(lang); err != nil {
 		t.Fatalf("SetLanguage: %v", err)
 	}
-	src := []byte("component C(w string, h string, r string) {\n" +
-		"\t<div\n" +
-		"\t\t{ if w == \"\" {\n\t\t\tstyle=css`aspect-ratio: @{w} / @{h}`\n" +
-		"\t\t} else if h == \"\" {\n\t\t\tstyle=css`aspect-ratio: auto @{w} / @{h}`\n" +
-		"\t\t} else {\n\t\t\tstyle=css`aspect-ratio: @{r}`\n\t\t} }\n" +
-		"\t>x</div>\n}\n")
+	src := []byte("component C(w string, h string) {\n\t<div style=css`aspect-ratio: @{w} / @{h}`>x</div>\n\t<style>.btn { color: red }</style>\n}\n")
 	tree := p.Parse(src, nil)
 	defer tree.Close()
 	if root := tree.RootNode(); root.HasError() {
@@ -167,43 +172,34 @@ func TestInjectionsYieldOnePerLiteral(t *testing.T) {
 
 	qc := tree_sitter.NewQueryCursor()
 	defer qc.Close()
-	matches := qc.Matches(q, tree.RootNode(), src)
+	captures := qc.Captures(q, tree.RootNode(), src)
 
-	// One MATCH is one injected document. A literal with holes contributes
-	// several ranges to the SAME match (the text runs either side of each
-	// hole), which is the grouping the `+` quantifier buys.
-	var docs [][]string
-	for match := matches.Next(); match != nil; match = matches.Next() {
-		var ranges []string
-		for _, cap := range match.Captures {
-			if names[cap.Index] == "injection.content" {
-				ranges = append(ranges, cap.Node.Utf8Text(src))
-			}
-		}
-		if len(ranges) > 0 {
-			docs = append(docs, ranges)
+	var contents []string
+	for match, index := captures.Next(); match != nil; match, index = captures.Next() {
+		cap := match.Captures[index]
+		if names[cap.Index] == "injection.content" {
+			contents = append(contents, cap.Node.Utf8Text(src))
 		}
 	}
-	// Three literals, of which two hold one @{ } hole each: their text runs
-	// either side of the hole are separate documents, so 2+2+1.
-	if len(docs) != 5 {
-		t.Fatalf("want 5 injected documents (one per text run), got %d: %q", len(docs), docs)
+	// Only the <style> element body should be injected.
+	if len(contents) != 1 || !strings.Contains(contents[0], ".btn") {
+		t.Errorf("want exactly the <style> body injected, got %q", contents)
 	}
-	for _, d := range docs {
-		for _, r := range d {
-			if strings.Contains(r, "style=") || strings.Contains(r, "else") {
-				t.Errorf("injection range spilled past its literal into gsx syntax: %q", r)
-			}
+	for _, c := range contents {
+		if strings.Contains(c, "aspect-ratio") {
+			t.Errorf("css`` literal body was injected: %q", c)
 		}
 	}
-	// The point of the fix: no document spans more than one literal. Any range
-	// containing two `aspect-ratio` occurrences would mean two literals were
-	// concatenated into one injected document.
-	for _, d := range docs {
-		for _, r := range d {
-			if strings.Count(r, "aspect-ratio") > 1 {
-				t.Errorf("one injected document spans multiple literals: %q", r)
-			}
+}
+
+// stripQueryComments drops `;`-comment lines from a query source slice.
+func stripQueryComments(s string) string {
+	var keep []string
+	for _, line := range strings.Split(s, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), ";") {
+			continue
 		}
+		keep = append(keep, line)
 	}
+	return strings.Join(keep, "\n")
 }
