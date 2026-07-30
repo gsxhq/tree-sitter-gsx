@@ -124,40 +124,39 @@ func TestInjectionsDoNotCombineLiterals(t *testing.T) {
 		// query source region for this pattern.
 		start := q.StartByteForPattern(pattern)
 		end := q.EndByteForPattern(pattern)
-		src := string(treesittergsx.Injections)[start:end]
-		isLiteral := strings.Contains(src, "embedded_js_literal") || strings.Contains(src, "embedded_css_literal")
+		// A pattern's byte range includes the comments preceding it, and those
+		// comments name the very node kinds being matched — strip them so the
+		// checks below read the pattern itself, not prose about it.
+		src := stripQueryComments(string(treesittergsx.Injections)[start:end])
+		isLiteral := strings.Contains(src, "embedded_js_literal")
 		isRawElement := strings.Contains(src, "raw_element")
 		switch {
 		case isLiteral && combined:
 			t.Errorf("pattern %d injects an embedded literal WITH injection.combined; sibling literals will be parsed as one document:\n%s", pattern, src)
+		case strings.Contains(src, "embedded_css_literal") && !strings.Contains(src, "#match?"):
+			// A css literal's body is a declaration list, which tree-sitter-css
+			// only parses cleanly once `;`-terminated, so the pattern must carry
+			// the #match? gate that enforces it.
+			t.Errorf("pattern %d injects a css`` literal with no trailing-`;` gate; an unterminated declaration parses as an incomplete rule (ERROR + @tag instead of @property):\n%s", pattern, src)
 		case isRawElement && !combined:
 			t.Errorf("pattern %d injects a raw_element WITHOUT injection.combined; its chunks are one document:\n%s", pattern, src)
 		}
 	}
 }
 
-// TestInjectionsYieldOnePerLiteral is the behavioural counterpart: three css
-// literals in one element must produce three separate injection contents, each
-// spanning only its own literal body.
-func TestInjectionsYieldOnePerLiteral(t *testing.T) {
+// TestLiteralInjectionScope pins WHICH literals are injected and, for js,
+// that a literal with @{ } holes is injected as ONE document whose ranges
+// include each hole's inner identifier — see the long note in injections.scm.
+// Redacting the holes instead (the ecosystem default) hands the JS parser a
+// series of incomplete fragments, which is what put ERROR nodes over correct
+// source.
+func TestLiteralInjectionScope(t *testing.T) {
 	lang := tree_sitter.NewLanguage(tree_sitter_gsx.Language())
 	p := tree_sitter.NewParser()
 	defer p.Close()
 	if err := p.SetLanguage(lang); err != nil {
 		t.Fatalf("SetLanguage: %v", err)
 	}
-	src := []byte("component C(w string, h string, r string) {\n" +
-		"\t<div\n" +
-		"\t\t{ if w == \"\" {\n\t\t\tstyle=css`aspect-ratio: @{w} / @{h}`\n" +
-		"\t\t} else if h == \"\" {\n\t\t\tstyle=css`aspect-ratio: auto @{w} / @{h}`\n" +
-		"\t\t} else {\n\t\t\tstyle=css`aspect-ratio: @{r}`\n\t\t} }\n" +
-		"\t>x</div>\n}\n")
-	tree := p.Parse(src, nil)
-	defer tree.Close()
-	if root := tree.RootNode(); root.HasError() {
-		t.Fatalf("parse produced ERROR node; sexp:\n%s", root.ToSexp())
-	}
-
 	q, err := tree_sitter.NewQuery(lang, string(treesittergsx.Injections))
 	if err != nil {
 		t.Fatalf("injections query does not compile: %v", err)
@@ -165,45 +164,92 @@ func TestInjectionsYieldOnePerLiteral(t *testing.T) {
 	defer q.Close()
 	names := q.CaptureNames()
 
-	qc := tree_sitter.NewQueryCursor()
-	defer qc.Close()
-	matches := qc.Matches(q, tree.RootNode(), src)
+	for _, c := range []struct {
+		name string
+		src  string
+		want [][]string // one entry per injected document, holding its ranges
+	}{
+		{
+			"hole-free js literal",
+			"component C() { <div x-on:click=js`open = !open`>x</div> }",
+			[][]string{{"open = !open"}},
+		},
+		{
+			// The whole point: ONE document, and the hole contributes `u`, not
+			// `@{u}`, so the joined text `go(u, 1)` is a valid JS program.
+			"js literal with a hole",
+			"component C(u string) { <div x-on:click=js`go(@{u}, 1)`>x</div> }",
+			[][]string{{"go(", "u", ", 1)"}},
+		},
+		{
+			"two js literals stay separate",
+			"component C(u string) { <div x-on:click=js`a(@{u})` x-on:blur=js`b(@{u})`>x</div> }",
+			[][]string{{"a(", "u", ")"}, {"b(", "u", ")"}},
+		},
+		{
+			// A hole in a css literal is always in VALUE position, so capturing
+			// its inner expression yields a well-formed declaration — provided
+			// the body is `;`-terminated, which is what makes it a complete
+			// document at tree-sitter-css's `stylesheet` root.
+			"css literal, terminated",
+			"component C(w string, h string) { <div style=css`aspect-ratio: @{w} / @{h};`>x</div> }",
+			[][]string{{"aspect-ratio: ", "w", " / ", "h", ";"}},
+		},
+		{
+			// Unterminated: `width: 10px` is an incomplete rule, so it is left
+			// to gsx's own @string.special rather than injected with an ERROR.
+			"css literal, unterminated",
+			"component C(w string) { <div style=css`width: @{w}`>x</div> }",
+			nil,
+		},
+		{
+			"style element",
+			"component C() { <style>.b { color: red }</style> }",
+			[][]string{{".b { color: red }"}},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte(c.src)
+			tree := p.Parse(src, nil)
+			defer tree.Close()
+			if tree.RootNode().HasError() {
+				t.Fatalf("fixture does not parse:\n%s", tree.RootNode().ToSexp())
+			}
+			qc := tree_sitter.NewQueryCursor()
+			defer qc.Close()
+			matches := qc.Matches(q, tree.RootNode(), src)
+			var got [][]string
+			for m := matches.Next(); m != nil; m = matches.Next() {
+				var ranges []string
+				for _, cap := range m.Captures {
+					if names[cap.Index] == "injection.content" {
+						ranges = append(ranges, cap.Node.Utf8Text(src))
+					}
+				}
+				if len(ranges) > 0 {
+					got = append(got, ranges)
+				}
+			}
+			if len(got) != len(c.want) {
+				t.Fatalf("injected %d document(s) %q, want %d %q", len(got), got, len(c.want), c.want)
+			}
+			for i := range got {
+				if !slices.Equal(got[i], c.want[i]) {
+					t.Errorf("document %d ranges = %q, want %q", i, got[i], c.want[i])
+				}
+			}
+		})
+	}
+}
 
-	// One MATCH is one injected document. A literal with holes contributes
-	// several ranges to the SAME match (the text runs either side of each
-	// hole), which is the grouping the `+` quantifier buys.
-	var docs [][]string
-	for match := matches.Next(); match != nil; match = matches.Next() {
-		var ranges []string
-		for _, cap := range match.Captures {
-			if names[cap.Index] == "injection.content" {
-				ranges = append(ranges, cap.Node.Utf8Text(src))
-			}
+// stripQueryComments drops `;`-comment lines from a query source slice.
+func stripQueryComments(s string) string {
+	var keep []string
+	for _, line := range strings.Split(s, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), ";") {
+			continue
 		}
-		if len(ranges) > 0 {
-			docs = append(docs, ranges)
-		}
+		keep = append(keep, line)
 	}
-	// Three literals, of which two hold one @{ } hole each: their text runs
-	// either side of the hole are separate documents, so 2+2+1.
-	if len(docs) != 5 {
-		t.Fatalf("want 5 injected documents (one per text run), got %d: %q", len(docs), docs)
-	}
-	for _, d := range docs {
-		for _, r := range d {
-			if strings.Contains(r, "style=") || strings.Contains(r, "else") {
-				t.Errorf("injection range spilled past its literal into gsx syntax: %q", r)
-			}
-		}
-	}
-	// The point of the fix: no document spans more than one literal. Any range
-	// containing two `aspect-ratio` occurrences would mean two literals were
-	// concatenated into one injected document.
-	for _, d := range docs {
-		for _, r := range d {
-			if strings.Count(r, "aspect-ratio") > 1 {
-				t.Errorf("one injected document spans multiple literals: %q", r)
-			}
-		}
-	}
+	return strings.Join(keep, "\n")
 }
