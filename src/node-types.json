@@ -518,6 +518,33 @@
         {
           "type": "static_attribute",
           "named": true
+        },
+        {
+          "type": "switch_attribute",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "attribute_case_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "attribute",
+          "named": true
+        },
+        {
+          "type": "keyword",
+          "named": true
         }
       ]
     }
@@ -2716,6 +2743,11 @@
     }
   },
   {
+    "type": "keyword",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "labeled_statement",
     "named": true,
     "fields": {
@@ -3701,6 +3733,52 @@
     }
   },
   {
+    "type": "switch_attribute",
+    "named": true,
+    "fields": {
+      "condition": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "(",
+            "named": false
+          },
+          {
+            "type": ")",
+            "named": false
+          },
+          {
+            "type": ".",
+            "named": false
+          },
+          {
+            "type": "_expression",
+            "named": true
+          },
+          {
+            "type": "type",
+            "named": false
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "attribute_case_clause",
+          "named": true
+        },
+        {
+          "type": "keyword",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "type_alias",
     "named": true,
     "fields": {
@@ -4531,10 +4609,6 @@
   },
   {
     "type": "iota",
-    "named": true
-  },
-  {
-    "type": "keyword",
     "named": true
   },
   {

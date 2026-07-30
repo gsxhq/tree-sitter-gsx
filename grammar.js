@@ -205,6 +205,7 @@ module.exports = grammar(goGrammar, {
       $.bool_attribute,
       $.spread_attribute,
       $.conditional_attribute,
+      $.switch_attribute,
       $.content_comment,
     ),
 
@@ -412,6 +413,44 @@ module.exports = grammar(goGrammar, {
       optional(seq(alias('if', $.keyword), field('condition', $._expression))),
       '{', repeat($.attribute), '}',
     ),
+
+    // In-tag `{ switch [TAG] { case L, L: attrs  default: attrs } }` — the
+    // switch counterpart of conditional_attribute, mirroring class_switch_form
+    // but with attribute bodies. Each case body runs to the next
+    // case/default/} (unbraced), like class_switch_case. There is deliberately
+    // no `fallthrough`: an attribute list is not a statement list, so falling
+    // through would emit two arms' attributes and duplicate names.
+    switch_attribute: $ => seq(
+      '{',
+      alias('switch', $.keyword),
+      optional(field('condition', choice($._expression, $._type_switch_guard))),
+      '{', repeat($.attribute_case_clause), '}',
+      '}',
+    ),
+
+    // The clause head outranks the body's attribute list: without the dynamic
+    // precedence, `case 1: a="1" default: b="2"` lexes `default` as an
+    // attribute_name (bool attribute) and swallows the next clause, because
+    // attribute_name's regex matches the bare keyword just as well.
+    // `case`/`default` here are lexical-precedence tokens, not bare strings.
+    // attribute_name's regex matches those words just as well, so without the
+    // precedence `case 1: a="1" default: b="2"` lexes `default` as a bool
+    // attribute and swallows the following clause. tree-sitter only applies
+    // lexical precedence where both tokens are valid in the current parse
+    // state, so this does NOT stop `<div default="x">` elsewhere — only inside
+    // a switch attribute's case body, where the Go parser draws exactly the
+    // same boundary.
+    attribute_case_clause: $ => seq(
+      choice(
+        seq(alias($._attr_case_kw, $.keyword), $._expression, repeat(seq(',', $._expression))),
+        alias($._attr_default_kw, $.keyword),
+      ),
+      ':',
+      repeat($.attribute),
+    ),
+
+    _attr_case_kw: $ => token(prec(1, 'case')),
+    _attr_default_kw: $ => token(prec(1, 'default')),
 
     fragment: $ => seq(
       token(seq('<', '>')),

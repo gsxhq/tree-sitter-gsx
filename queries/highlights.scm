@@ -138,6 +138,7 @@
 
 ; Control-flow / value-form keyword nodes (aliased to `keyword` in the grammar:
 ; if/for/switch/else/case/default inside control_flow, conditional_attribute,
+; switch_attribute,
 ; composable class value-forms, etc.).
 (keyword) @keyword.conditional
 
