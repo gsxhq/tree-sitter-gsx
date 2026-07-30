@@ -133,8 +133,11 @@ func TestInjectionsDoNotCombineLiterals(t *testing.T) {
 		switch {
 		case isLiteral && combined:
 			t.Errorf("pattern %d injects an embedded literal WITH injection.combined; sibling literals will be parsed as one document:\n%s", pattern, src)
-		case strings.Contains(src, "embedded_css_literal"):
-			t.Errorf("pattern %d injects a css`` literal; its body is a declaration list, which tree-sitter-css can only parse as an incomplete rule (ERROR node + @tag instead of @property):\n%s", pattern, src)
+		case strings.Contains(src, "embedded_css_literal") && !strings.Contains(src, "#match?"):
+			// A css literal's body is a declaration list, which tree-sitter-css
+			// only parses cleanly once `;`-terminated, so the pattern must carry
+			// the #match? gate that enforces it.
+			t.Errorf("pattern %d injects a css`` literal with no trailing-`;` gate; an unterminated declaration parses as an incomplete rule (ERROR + @tag instead of @property):\n%s", pattern, src)
 		case isRawElement && !combined:
 			t.Errorf("pattern %d injects a raw_element WITHOUT injection.combined; its chunks are one document:\n%s", pattern, src)
 		}
@@ -184,10 +187,18 @@ func TestLiteralInjectionScope(t *testing.T) {
 			[][]string{{"a(", "u", ")"}, {"b(", "u", ")"}},
 		},
 		{
-			// css`` is never injected: its body is a declaration list, but
-			// tree-sitter-css roots at `stylesheet`, so even a hole-free
-			// `color: red` is an incomplete rule (ERROR + @tag not @property).
-			"css literal",
+			// A hole in a css literal is always in VALUE position, so capturing
+			// its inner expression yields a well-formed declaration — provided
+			// the body is `;`-terminated, which is what makes it a complete
+			// document at tree-sitter-css's `stylesheet` root.
+			"css literal, terminated",
+			"component C(w string, h string) { <div style=css`aspect-ratio: @{w} / @{h};`>x</div> }",
+			[][]string{{"aspect-ratio: ", "w", " / ", "h", ";"}},
+		},
+		{
+			// Unterminated: `width: 10px` is an incomplete rule, so it is left
+			// to gsx's own @string.special rather than injected with an ERROR.
+			"css literal, unterminated",
 			"component C(w string) { <div style=css`width: @{w}`>x</div> }",
 			nil,
 		},

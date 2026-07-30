@@ -98,18 +98,42 @@
        (interpreted_string_literal)] @injection.content)]+)
  (#set! injection.language "javascript"))
 
-; css`…` literal text is deliberately NOT injected.
+; css`…` literal text → CSS, but ONLY when its last declaration is
+; `;`-terminated.
 ;
-; A css`…` literal's body is a DECLARATION LIST (`aspect-ratio: 16 / 9`), but
-; tree-sitter-css's root rule is `stylesheet`, so a bare declaration is an
-; incomplete rule. Injecting it produced an ERROR node over correct source AND
-; mis-coloured it: `color` in `css`color: red`` captured as @tag (a selector),
-; not @property. Splitting at each @{ } hole makes it worse still — every text
-; run is its own fragment.
+; Same grouping and hole handling as js above — a gsx hole in a css literal is
+; always in VALUE position, so capturing its inner expression yields a
+; well-formed declaration: `aspect-ratio: @{w} / @{h};` reaches the CSS parser
+; as `aspect-ratio: w / h;`.
 ;
-; Without the injection the body keeps gsx's own @string.special from
-; highlights.scm, which reads cleanly and never errors. <style> elements are
-; unaffected (see the raw_element pattern above): their content really is a
-; stylesheet, so injecting it is both correct and useful.
+; The trailing `;` is the other half, and it is not cosmetic. tree-sitter-css
+; roots at `stylesheet`, where a top-level declaration is only complete once
+; terminated:
 ;
-; js`…` keeps its injection: a literal's body there is a valid JS program.
+;   color: red     -> ERROR (incomplete rule)
+;   color: red;    -> (declaration), clean
+;
+; So the #match? gate is the same "inject only a complete document" rule the js
+; patterns follow. An unterminated literal is left alone and keeps gsx's own
+; @string.special from highlights.scm — no colours, but no ERROR nodes over
+; correct source either. Adding the trailing `;` is how an author opts in.
+;
+; Verified clean for `aspect-ratio: w / h;`, `--fill: 42%;`,
+; `transform: translateX(-58%);` and multi-declaration bodies.
+((embedded_css_literal
+   (embedded_open)
+   .
+   [(embedded_text) @injection.content
+    (at_hole
+      [(identifier)
+       (selector_expression)
+       (call_expression)
+       (index_expression)
+       (parenthesized_expression)
+       (unary_expression)
+       (binary_expression)
+       (int_literal)
+       (float_literal)
+       (interpreted_string_literal)] @injection.content)]+) @_css_lit
+ (#match? @_css_lit ";[ \t\r\n]*[`\"]$")
+ (#set! injection.language "css"))
