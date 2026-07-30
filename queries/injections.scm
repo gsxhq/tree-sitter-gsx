@@ -25,39 +25,52 @@
  (#set! injection.language "css")
  (#set! injection.combined))
 
-; js`…` literal text → JavaScript, but ONLY when the literal has no @{ } holes.
+; js`…` literal → JavaScript, INCLUDING its @{ } holes.
 ;
-; The anchors are load-bearing. `.` before the text requires it to directly
-; follow the opener, and `.` after it requires it to be the LAST named child —
-; together, that matches only a literal whose entire body is one text run, i.e.
-; one with no interpolation.
-;
-; A literal WITH holes is split into runs that are each syntactically
-; incomplete, so injecting them produced ERROR/MISSING nodes over correct
-; source. In
+; The naive form — capture each (embedded_text) run — is what tree-sitter calls
+; redaction, and it is the default the ecosystem lives with. It does not work
+; here: a literal with holes is cut into runs that are each syntactically
+; incomplete, so
 ;
 ;   @change=js`… htmx.ajax('POST', @{url}, {target: '#x'}); …`
 ;
-; the run before the hole ends mid-call at `htmx.ajax('POST',` and the run
-; after it starts at `, {target:` — neither is a program. A hole-free literal
-; (`js`open = !open``) is a complete program and injects cleanly, which is the
-; common case worth keeping.
+; became four separate documents, every one of them a JS parse error. This is
+; the same unresolved upstream problem as css-in-js interpolation
+; (nvim-treesitter#4542, open since 2023).
 ;
-; NOT injection.combined: that directive concatenates EVERY match of a pattern
-; in the region into ONE document, so sibling literals in an element were
-; parsed as a single program. combined stays on the raw_element patterns above,
-; where a <style>/<script> element's chunks genuinely are one document.
+; Two things make it work anyway:
+;
+;   1. A quantified ALTERNATION over consecutive siblings, anchored to the
+;      opener so it can only start at the literal's first child —
+;      `[(embedded_text) (at_hole …)]+` — produces ONE match per literal
+;      carrying every range, so the runs form a single document. (A plain
+;      `(embedded_text)+` cannot: the holes between runs break the
+;      consecutive-sibling requirement, so it keeps only the first run.)
+;
+;   2. Capturing the hole's INNER identifier rather than the whole `@{ … }`
+;      node. `@{`/`}` are not JS tokens, but a Go identifier is lexically a
+;      valid JS identifier, so `go(@{u}, 1)` is handed to the JS parser as
+;      `go(u, 1)` — which parses. That lexical coincidence is what the
+;      css-in-js case lacks (there the hole's contents are JS being spliced
+;      into CSS).
+;
+; Measured on ui/admin_license_usage.gsx: redacted = 4 documents, 4 with parse
+; errors; this form = 2 documents (one per literal), 0 errors.
+;
+; NOT injection.combined: that concatenates every match of the pattern across
+; the whole tree into one document, which merged unrelated literals. Grouping
+; is per-match, which is exactly per-literal.
 ((embedded_js_literal
    (embedded_open)
    .
-   (embedded_text) @injection.content
-   .)
+   [(embedded_text) @injection.content
+    (at_hole (identifier) @injection.content)]+)
  (#set! injection.language "javascript"))
 ((embedded_js_literal
    (embedded_open)
    .
-   (embedded_text_dq) @injection.content
-   .)
+   [(embedded_text_dq) @injection.content
+    (at_hole (identifier) @injection.content)]+)
  (#set! injection.language "javascript"))
 
 ; css`…` literal text is deliberately NOT injected.

@@ -141,21 +141,12 @@ func TestInjectionsDoNotCombineLiterals(t *testing.T) {
 	}
 }
 
-// TestLiteralInjectionScope pins which embedded literals are injected, which
-// is entirely a question of whether the injected text is a COMPLETE document
-// in the target language:
-//
-//   - a hole-free js`…` body is a whole JS program            -> injected
-//   - a js`…` body with @{ } holes is split into runs that are
-//     each cut mid-expression                                 -> not injected
-//   - a css`…` body is a declaration list, and tree-sitter-css
-//     roots at `stylesheet`, so even hole-free it is an
-//     incomplete rule (ERROR + @tag instead of @property)     -> not injected
-//   - a <style>/<script> element body really is a stylesheet
-//     or program                                              -> injected
-//
-// Injecting an incomplete document puts ERROR/MISSING nodes over correct
-// source in every editor that runs these queries, which is what this guards.
+// TestLiteralInjectionScope pins WHICH literals are injected and, for js,
+// that a literal with @{ } holes is injected as ONE document whose ranges
+// include each hole's inner identifier — see the long note in injections.scm.
+// Redacting the holes instead (the ecosystem default) hands the JS parser a
+// series of incomplete fragments, which is what put ERROR nodes over correct
+// source.
 func TestLiteralInjectionScope(t *testing.T) {
 	lang := tree_sitter.NewLanguage(tree_sitter_gsx.Language())
 	p := tree_sitter.NewParser()
@@ -173,12 +164,38 @@ func TestLiteralInjectionScope(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		src  string
-		want []string
+		want [][]string // one entry per injected document, holding its ranges
 	}{
-		{"hole-free js literal", "component C() { <div x-on:click=js`open = !open`>x</div> }", []string{"open = !open"}},
-		{"js literal with a hole", "component C(u string) { <div x-on:click=js`go(@{u}, 1)`>x</div> }", nil},
-		{"css literal", "component C(w string) { <div style=css`width: @{w}`>x</div> }", nil},
-		{"style element", "component C() { <style>.b { color: red }</style> }", []string{".b { color: red }"}},
+		{
+			"hole-free js literal",
+			"component C() { <div x-on:click=js`open = !open`>x</div> }",
+			[][]string{{"open = !open"}},
+		},
+		{
+			// The whole point: ONE document, and the hole contributes `u`, not
+			// `@{u}`, so the joined text `go(u, 1)` is a valid JS program.
+			"js literal with a hole",
+			"component C(u string) { <div x-on:click=js`go(@{u}, 1)`>x</div> }",
+			[][]string{{"go(", "u", ", 1)"}},
+		},
+		{
+			"two js literals stay separate",
+			"component C(u string) { <div x-on:click=js`a(@{u})` x-on:blur=js`b(@{u})`>x</div> }",
+			[][]string{{"a(", "u", ")"}, {"b(", "u", ")"}},
+		},
+		{
+			// css`` is never injected: its body is a declaration list, but
+			// tree-sitter-css roots at `stylesheet`, so even a hole-free
+			// `color: red` is an incomplete rule (ERROR + @tag not @property).
+			"css literal",
+			"component C(w string) { <div style=css`width: @{w}`>x</div> }",
+			nil,
+		},
+		{
+			"style element",
+			"component C() { <style>.b { color: red }</style> }",
+			[][]string{{".b { color: red }"}},
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			src := []byte(c.src)
@@ -189,15 +206,26 @@ func TestLiteralInjectionScope(t *testing.T) {
 			}
 			qc := tree_sitter.NewQueryCursor()
 			defer qc.Close()
-			captures := qc.Captures(q, tree.RootNode(), src)
-			var got []string
-			for m, i := captures.Next(); m != nil; m, i = captures.Next() {
-				if names[m.Captures[i].Index] == "injection.content" {
-					got = append(got, m.Captures[i].Node.Utf8Text(src))
+			matches := qc.Matches(q, tree.RootNode(), src)
+			var got [][]string
+			for m := matches.Next(); m != nil; m = matches.Next() {
+				var ranges []string
+				for _, cap := range m.Captures {
+					if names[cap.Index] == "injection.content" {
+						ranges = append(ranges, cap.Node.Utf8Text(src))
+					}
+				}
+				if len(ranges) > 0 {
+					got = append(got, ranges)
 				}
 			}
-			if !slices.Equal(got, c.want) {
-				t.Errorf("injected = %q, want %q", got, c.want)
+			if len(got) != len(c.want) {
+				t.Fatalf("injected %d document(s) %q, want %d %q", len(got), got, len(c.want), c.want)
+			}
+			for i := range got {
+				if !slices.Equal(got[i], c.want[i]) {
+					t.Errorf("document %d ranges = %q, want %q", i, got[i], c.want[i])
+				}
 			}
 		})
 	}
