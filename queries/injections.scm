@@ -47,12 +47,17 @@
 ;      `(embedded_text)+` cannot: the holes between runs break the
 ;      consecutive-sibling requirement, so it keeps only the first run.)
 ;
-;   2. Capturing the hole's INNER identifier rather than the whole `@{ … }`
-;      node. `@{`/`}` are not JS tokens, but a Go identifier is lexically a
-;      valid JS identifier, so `go(@{u}, 1)` is handed to the JS parser as
-;      `go(u, 1)` — which parses. That lexical coincidence is what the
-;      css-in-js case lacks (there the hole's contents are JS being spliced
-;      into CSS).
+;   2. Capturing the hole's INNER expression rather than the whole `@{ … }`
+;      node. `@{`/`}` are not JS tokens, but the listed Go expression forms all
+;      spell something lexically valid in JS, so `go(@{u}, 1)` reaches the JS
+;      parser as `go(u, 1)`. That coincidence is what the css-in-js case lacks
+;      (there the hole holds JS being spliced into CSS).
+;
+;      The list matters: with only (identifier), a hole like
+;      `@{textToString(props.X)}` did not match, the `+` run broke at it, and
+;      the literal was truncated mid-object — one ERROR per Alpine x-data
+;      block. A Go form NOT in the list (a composite literal, `T{}`) still
+;      breaks the run, so the list is the thing to extend if that shows up.
 ;
 ; Measured on ui/admin_license_usage.gsx: redacted = 4 documents, 4 with parse
 ; errors; this form = 2 documents (one per literal), 0 errors.
@@ -64,13 +69,33 @@
    (embedded_open)
    .
    [(embedded_text) @injection.content
-    (at_hole (identifier) @injection.content)]+)
+    (at_hole
+      [(identifier)
+       (selector_expression)
+       (call_expression)
+       (index_expression)
+       (parenthesized_expression)
+       (unary_expression)
+       (binary_expression)
+       (int_literal)
+       (float_literal)
+       (interpreted_string_literal)] @injection.content)]+)
  (#set! injection.language "javascript"))
 ((embedded_js_literal
    (embedded_open)
    .
    [(embedded_text_dq) @injection.content
-    (at_hole (identifier) @injection.content)]+)
+    (at_hole
+      [(identifier)
+       (selector_expression)
+       (call_expression)
+       (index_expression)
+       (parenthesized_expression)
+       (unary_expression)
+       (binary_expression)
+       (int_literal)
+       (float_literal)
+       (interpreted_string_literal)] @injection.content)]+)
  (#set! injection.language "javascript"))
 
 ; css`…` literal text is deliberately NOT injected.
