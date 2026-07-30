@@ -141,28 +141,28 @@ func TestInjectionsDoNotCombineLiterals(t *testing.T) {
 	}
 }
 
-// TestCssLiteralsAreNotInjected pins the decision NOT to inject css`…`
-// literals. Their body is a declaration list, but tree-sitter-css's root rule
-// is `stylesheet`, so a bare `aspect-ratio: 16 / 9` is an incomplete rule:
-// injecting it put an ERROR node over correct source and captured the property
-// as @tag (a selector) rather than @property. gsx's own highlights.scm already
-// colours the body @string.special, which reads cleanly and never errors.
+// TestLiteralInjectionScope pins which embedded literals are injected, which
+// is entirely a question of whether the injected text is a COMPLETE document
+// in the target language:
 //
-// <style> elements keep their injection — that content really is a stylesheet.
-func TestCssLiteralsAreNotInjected(t *testing.T) {
+//   - a hole-free js`…` body is a whole JS program            -> injected
+//   - a js`…` body with @{ } holes is split into runs that are
+//     each cut mid-expression                                 -> not injected
+//   - a css`…` body is a declaration list, and tree-sitter-css
+//     roots at `stylesheet`, so even hole-free it is an
+//     incomplete rule (ERROR + @tag instead of @property)     -> not injected
+//   - a <style>/<script> element body really is a stylesheet
+//     or program                                              -> injected
+//
+// Injecting an incomplete document puts ERROR/MISSING nodes over correct
+// source in every editor that runs these queries, which is what this guards.
+func TestLiteralInjectionScope(t *testing.T) {
 	lang := tree_sitter.NewLanguage(tree_sitter_gsx.Language())
 	p := tree_sitter.NewParser()
 	defer p.Close()
 	if err := p.SetLanguage(lang); err != nil {
 		t.Fatalf("SetLanguage: %v", err)
 	}
-	src := []byte("component C(w string, h string) {\n\t<div style=css`aspect-ratio: @{w} / @{h}`>x</div>\n\t<style>.btn { color: red }</style>\n}\n")
-	tree := p.Parse(src, nil)
-	defer tree.Close()
-	if root := tree.RootNode(); root.HasError() {
-		t.Fatalf("parse produced ERROR node; sexp:\n%s", root.ToSexp())
-	}
-
 	q, err := tree_sitter.NewQuery(lang, string(treesittergsx.Injections))
 	if err != nil {
 		t.Fatalf("injections query does not compile: %v", err)
@@ -170,25 +170,36 @@ func TestCssLiteralsAreNotInjected(t *testing.T) {
 	defer q.Close()
 	names := q.CaptureNames()
 
-	qc := tree_sitter.NewQueryCursor()
-	defer qc.Close()
-	captures := qc.Captures(q, tree.RootNode(), src)
-
-	var contents []string
-	for match, index := captures.Next(); match != nil; match, index = captures.Next() {
-		cap := match.Captures[index]
-		if names[cap.Index] == "injection.content" {
-			contents = append(contents, cap.Node.Utf8Text(src))
-		}
-	}
-	// Only the <style> element body should be injected.
-	if len(contents) != 1 || !strings.Contains(contents[0], ".btn") {
-		t.Errorf("want exactly the <style> body injected, got %q", contents)
-	}
-	for _, c := range contents {
-		if strings.Contains(c, "aspect-ratio") {
-			t.Errorf("css`` literal body was injected: %q", c)
-		}
+	for _, c := range []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{"hole-free js literal", "component C() { <div x-on:click=js`open = !open`>x</div> }", []string{"open = !open"}},
+		{"js literal with a hole", "component C(u string) { <div x-on:click=js`go(@{u}, 1)`>x</div> }", nil},
+		{"css literal", "component C(w string) { <div style=css`width: @{w}`>x</div> }", nil},
+		{"style element", "component C() { <style>.b { color: red }</style> }", []string{".b { color: red }"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte(c.src)
+			tree := p.Parse(src, nil)
+			defer tree.Close()
+			if tree.RootNode().HasError() {
+				t.Fatalf("fixture does not parse:\n%s", tree.RootNode().ToSexp())
+			}
+			qc := tree_sitter.NewQueryCursor()
+			defer qc.Close()
+			captures := qc.Captures(q, tree.RootNode(), src)
+			var got []string
+			for m, i := captures.Next(); m != nil; m, i = captures.Next() {
+				if names[m.Captures[i].Index] == "injection.content" {
+					got = append(got, m.Captures[i].Node.Utf8Text(src))
+				}
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("injected = %q, want %q", got, c.want)
+			}
+		})
 	}
 }
 

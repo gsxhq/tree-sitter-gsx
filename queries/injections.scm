@@ -25,22 +25,39 @@
  (#set! injection.language "css")
  (#set! injection.combined))
 
-; js`…` literal text → JavaScript.
+; js`…` literal text → JavaScript, but ONLY when the literal has no @{ } holes.
 ;
-; Deliberately NOT injection.combined, unlike the raw_element patterns above.
-; That directive concatenates EVERY match of a pattern in the region into ONE
-; injected document, so N sibling literals in an element were handed to the JS
-; parser as a single program — their bodies plus the gsx syntax between them —
-; which cannot parse, leaving a spurious tree of ERROR nodes spanning all of
-; them. combined remains correct for the raw_element patterns above, where a
-; <style>/<script> element's chunks genuinely are one document.
-
-; js`…` literal text → JavaScript
+; The anchors are load-bearing. `.` before the text requires it to directly
+; follow the opener, and `.` after it requires it to be the LAST named child —
+; together, that matches only a literal whose entire body is one text run, i.e.
+; one with no interpolation.
+;
+; A literal WITH holes is split into runs that are each syntactically
+; incomplete, so injecting them produced ERROR/MISSING nodes over correct
+; source. In
+;
+;   @change=js`… htmx.ajax('POST', @{url}, {target: '#x'}); …`
+;
+; the run before the hole ends mid-call at `htmx.ajax('POST',` and the run
+; after it starts at `, {target:` — neither is a program. A hole-free literal
+; (`js`open = !open``) is a complete program and injects cleanly, which is the
+; common case worth keeping.
+;
+; NOT injection.combined: that directive concatenates EVERY match of a pattern
+; in the region into ONE document, so sibling literals in an element were
+; parsed as a single program. combined stays on the raw_element patterns above,
+; where a <style>/<script> element's chunks genuinely are one document.
 ((embedded_js_literal
-   (embedded_text) @injection.content)
+   (embedded_open)
+   .
+   (embedded_text) @injection.content
+   .)
  (#set! injection.language "javascript"))
 ((embedded_js_literal
-   (embedded_text_dq) @injection.content)
+   (embedded_open)
+   .
+   (embedded_text_dq) @injection.content
+   .)
  (#set! injection.language "javascript"))
 
 ; css`…` literal text is deliberately NOT injected.
