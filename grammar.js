@@ -567,12 +567,17 @@ module.exports = grammar(goGrammar, {
     // <!-- comment -->
     html_comment: $ => seq('<!--', /([^-]|-[^-]|--[^>])*/, '-->'),
 
-    // Comment-only brace: block {/* … */} or line {// … \n}. Valid in both
-    // child and attribute position.
-    content_comment: $ => choice(
-      seq('{/*', /([^*]|\*[^/])*/, '*/}'),
-      seq(token(seq('{//', /[^\n]*/)), '}'),
-    ),
+    // Comment-only brace: a `{ … }` whose interior holds no real Go token —
+    // only comments and whitespace, in any number and mix (`{/* a */}`,
+    // `{ /* a */ }`, `{ // note \n }`, `{ /* a */ // b \n }`, `{}`). Valid in
+    // both child and attribute position. The rule is just the two braces: the
+    // interior is consumed by the inherited `comment` extra, which is exactly
+    // gsx's commentOnly() boundary (parser/markup.go) — including the empty
+    // brace, which gsx also treats as a dropped comment. Spelling it as fused
+    // `{/*`…`*/}` tokens (the previous shape) rejected whitespace between
+    // brace and delimiter, and the resulting ERROR let error recovery hand the
+    // rest of the file to the embedded-text scanner.
+    content_comment: $ => seq('{', '}'),
 
     // Prototype-only: hole body is just a real Go expression (element/fragment
     // already included via _expression). Testing whether this is sufficient

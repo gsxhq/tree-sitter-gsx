@@ -362,8 +362,10 @@ component C() {
               (identifier))))
         (text)
         close_name: (tag_name))
-      (content_comment)
-      (content_comment))))
+      (content_comment
+        (comment))
+      (content_comment
+        (comment)))))
 
 ==================
 raw_element script with @{ } interpolation and literal braces

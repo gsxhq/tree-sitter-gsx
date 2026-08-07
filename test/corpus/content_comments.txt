@@ -1,0 +1,200 @@
+==================
+spaced multi-line block comment among attributes
+==================
+
+package v
+component C(u string) {
+	<input
+		type="text"
+		{ /* The query goes in hx-vals rather than through hx-include, so
+		   the input can stay unnamed and never be submitted with the
+		   surrounding form. */ }
+		hx-vals="js:{ q: event.target.value }"
+		class="x"
+	/>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (type_identifier)))
+    (component_body
+      (element
+        (tag_name)
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string)))
+        (attribute
+          (content_comment
+            (comment)))
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string)))
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string)))))))
+
+==================
+spaced block comment in child position
+==================
+
+package v
+component C() {
+	<div>
+		{ /* The options arrive by HTMX after el-autocomplete would have
+		   opened, so the popover is opened here once they land. */ }
+		<span>ok</span>
+	</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    (identifier)
+    (parameter_list)
+    (component_body
+      (element
+        (tag_name)
+        (content_comment
+          (comment))
+        (element
+          (tag_name)
+          (text)
+          (tag_name))
+        (tag_name)))))
+
+==================
+multiple comments and mixed forms in one brace
+==================
+
+package v
+component C() {
+	<input
+		type="text"
+		{ /* a */ /* b */ }
+		{ /* a */ // b
+		}
+		class="x"
+	/>
+	{ /* a */ /* b */ }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    (identifier)
+    (parameter_list)
+    (component_body
+      (element
+        (tag_name)
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string)))
+        (attribute
+          (content_comment
+            (comment)
+            (comment)))
+        (attribute
+          (content_comment
+            (comment)
+            (comment)))
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string))))
+      (content_comment
+        (comment)
+        (comment)))))
+
+==================
+line comment brace with interior whitespace
+==================
+
+package v
+component C() {
+	<input
+		type="text"
+		{ // line note
+		}
+		class="x"
+	/>
+	{ // child note
+	}
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    (identifier)
+    (parameter_list)
+    (component_body
+      (element
+        (tag_name)
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string)))
+        (attribute
+          (content_comment
+            (comment)))
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string))))
+      (content_comment
+        (comment)))))
+
+==================
+empty comment brace in attribute and child position
+==================
+
+package v
+component C() {
+	<input type="text" {} class="x"/>
+	{}
+	{ }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    (identifier)
+    (parameter_list)
+    (component_body
+      (element
+        (tag_name)
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string)))
+        (attribute
+          (content_comment))
+        (attribute
+          (static_attribute
+            (attribute_name)
+            (attribute_value_string))))
+      (content_comment)
+      (content_comment))))
