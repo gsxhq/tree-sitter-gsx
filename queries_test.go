@@ -133,6 +133,13 @@ func TestInjectionsDoNotCombineLiterals(t *testing.T) {
 		switch {
 		case isLiteral && combined:
 			t.Errorf("pattern %d injects an embedded literal WITH injection.combined; sibling literals will be parsed as one document:\n%s", pattern, src)
+		case isLiteral && !hasProperty(q, pattern, "injection.include-children"):
+			// nvim, unlike every other consumer, injects only the parts of a
+			// captured node NOT covered by its named children unless told
+			// otherwise. A js hole captures a whole Go expression, so
+			// `@{a.b}` reached the JS parser as `.` — an ERROR over correct
+			// source — until this directive was added.
+			t.Errorf("pattern %d injects a js`` literal without injection.include-children; nvim will inject only the gaps between a hole expression's children:\n%s", pattern, src)
 		case strings.Contains(src, "embedded_css_literal") && !strings.Contains(src, "#match?"):
 			// A css literal's body is a declaration list, which tree-sitter-css
 			// only parses cleanly once `;`-terminated, so the pattern must carry
@@ -203,6 +210,59 @@ func TestLiteralInjectionScope(t *testing.T) {
 			nil,
 		},
 		{
+			// A hole in a css literal is NOT always in value position: this is
+			// gsxui's chart.gsx, `--color-@{s.Key}: @{color};`. Handing the CSS
+			// parser the Go text (`--color-s.Key`) is an ERROR — `.` cannot
+			// appear in a property name — so a hole contributes one STAND-IN
+			// token, its leftmost identifier/literal, which is a valid CSS ident
+			// in name and value position alike: `--color-s: color;`.
+			"css literal, hole in property-name position",
+			"component C(s T, color string) { <div style=css`--color-@{s.Key}: @{color};`>x</div> }",
+			[][]string{{"--color-", "s", ": ", "color", ";"}},
+		},
+		{
+			// Every compound form contributes its head token, so a hole is
+			// never dropped: dropping one in name position (`--a-: x;`) is an
+			// ERROR just as surely as spelling it in Go.
+			"css literal, compound holes",
+			"component C() { <div style=css`a: @{gsx.RawCSS(id)}; b: @{-x}; c: @{100 - value}%; d: @{pick(c)}; e: @{xs[0]};`>x</div> }",
+			[][]string{{"a: ", "gsx", "; b: ", "x", "; c: ", "100", "%; d: ", "pick", "; e: ", "xs", ";"}},
+		},
+		{
+			// A hole form outside the list (here a composite literal) is
+			// redacted — the run continues past it — rather than truncating
+			// the literal at that hole.
+			"css literal, unlisted hole form is redacted, not truncating",
+			"component C() { <div style=css`a: @{T{}}; b: @{k};`>x</div> }",
+			[][]string{{"a: ", "; b: ", "k", ";"}},
+		},
+		{
+			// A pipe hole has two direct identifier children; without the
+			// first-child anchor the pattern matched once per child and the
+			// editor got two overlapping documents for one literal.
+			"css literal, pipe hole injects once",
+			"component C() { <div style=css`color: @{c |> upper};`>x</div> }",
+			[][]string{{"color: ", "c", ";"}},
+		},
+		{
+			// js keeps the WHOLE hole expression (Go's `a.b` is JS's `a.b`);
+			// the ranges pin that, and the include-children check below pins
+			// that nvim is told not to strip it back down to its `.`.
+			"js literal, compound hole keeps its full text",
+			"component C(a T) { <div x-on:click=js`go(@{a.b}, 1)`>x</div> }",
+			[][]string{{"go(", "a.b", ", 1)"}},
+		},
+		{
+			"js literal, unlisted hole form is redacted, not truncating",
+			"component C() { <div x-on:click=js`go(@{T{}}, @{u})`>x</div> }",
+			[][]string{{"go(", ", ", "u", ")"}},
+		},
+		{
+			"js literal, pipe hole injects once",
+			"component C() { <div x-on:click=js`go(@{c |> upper})`>x</div> }",
+			[][]string{{"go(", "c", ")"}},
+		},
+		{
 			"style element",
 			"component C() { <style>.b { color: red }</style> }",
 			[][]string{{".b { color: red }"}},
@@ -240,6 +300,15 @@ func TestLiteralInjectionScope(t *testing.T) {
 			}
 		})
 	}
+}
+
+func hasProperty(q *tree_sitter.Query, pattern uint, key string) bool {
+	for _, prop := range q.PropertySettings(pattern) {
+		if prop.Key == key {
+			return true
+		}
+	}
+	return false
 }
 
 // stripQueryComments drops `;`-comment lines from a query source slice.
