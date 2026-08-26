@@ -770,6 +770,69 @@
     }
   },
   {
+    "type": "case_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "content_comment",
+          "named": true
+        },
+        {
+          "type": "control_flow",
+          "named": true
+        },
+        {
+          "type": "doctype",
+          "named": true
+        },
+        {
+          "type": "go_block",
+          "named": true
+        },
+        {
+          "type": "hole",
+          "named": true
+        },
+        {
+          "type": "html_comment",
+          "named": true
+        },
+        {
+          "type": "keyword",
+          "named": true
+        },
+        {
+          "type": "line_comment",
+          "named": true
+        },
+        {
+          "type": "marker",
+          "named": true
+        },
+        {
+          "type": "marker_region",
+          "named": true
+        },
+        {
+          "type": "raw_element",
+          "named": true
+        },
+        {
+          "type": "text",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "channel_type",
     "named": true,
     "fields": {
@@ -1484,6 +1547,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "case_clause",
+          "named": true
+        },
         {
           "type": "content_comment",
           "named": true

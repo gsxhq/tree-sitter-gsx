@@ -326,7 +326,7 @@ func f() {
                 close_name: (tag_name)))))))))
 
 ==================
-switch control-flow (case/default lines are inert text, matching the pre-existing shipped grammar's own design)
+switch control-flow: case/default arms are case_clause nodes
 ==================
 
 package main
@@ -358,12 +358,16 @@ func f() {
                 (control_flow
                   (keyword)
                   condition: (identifier)
-                  (text)
-                  (element
-                    name: (tag_name))
-                  (text)
-                  (element
-                    name: (tag_name)))
+                  (case_clause
+                    (keyword)
+                    (interpreted_string_literal
+                      (interpreted_string_literal_content))
+                    (element
+                      name: (tag_name)))
+                  (case_clause
+                    (keyword)
+                    (element
+                      name: (tag_name))))
                 close_name: (tag_name)))))))))
 
 ==================
@@ -394,12 +398,266 @@ component Icon(label string) {
     body: (component_body
       (control_flow
         (keyword)
-        (text)
-        (element
-          name: (tag_name))
-        (text)
-        (element
-          name: (tag_name))))))
+        (case_clause
+          (keyword)
+          (binary_expression
+            left: (identifier)
+            right: (interpreted_string_literal
+              (interpreted_string_literal_content)))
+          (element
+            name: (tag_name)))
+        (case_clause
+          (keyword)
+          (element
+            name: (tag_name)))))))
+
+==================
+switch control-flow: multi-value case list, hole and nested if bodies
+==================
+
+package main
+component Badge(n int) {
+	{ switch n {
+	case 1, 2:
+		<span>{ n }</span>
+	default:
+		{ if n > 5 {
+			<b/>
+		} }
+	} }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (control_flow
+        (keyword)
+        condition: (identifier)
+        (case_clause
+          (keyword)
+          (int_literal)
+          (int_literal)
+          (element
+            open_name: (tag_name)
+            (hole
+              (identifier))
+            close_name: (tag_name)))
+        (case_clause
+          (keyword)
+          (control_flow
+            (keyword)
+            condition: (binary_expression
+              left: (identifier)
+              right: (int_literal))
+            (element
+              name: (tag_name))))))))
+
+==================
+switch case body: word starting with "case"/"default" is text, next arm still found
+==================
+
+package main
+component C(n int) {
+	{ switch n {
+	case 1:
+		cases of text here
+	default:
+		<b/>
+	} }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (control_flow
+        (keyword)
+        condition: (identifier)
+        (case_clause
+          (keyword)
+          (int_literal)
+          (text))
+        (case_clause
+          (keyword)
+          (element
+            name: (tag_name)))))))
+
+==================
+switch case body: text run does not swallow the next line-start case label
+==================
+
+package main
+component C(n int) {
+	{ switch n {
+	case 1:
+		plain words
+	case 2:
+		<i/>
+	} }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (control_flow
+        (keyword)
+        condition: (identifier)
+        (case_clause
+          (keyword)
+          (int_literal)
+          (text))
+        (case_clause
+          (keyword)
+          (int_literal)
+          (element
+            name: (tag_name)))))))
+
+==================
+switch case body: line-start "case" prose without a colon stays text
+==================
+
+package main
+component C(n int) {
+	{ switch n {
+	case 1:
+		see notes
+		case closed no colon
+	case 2:
+		<i/>
+	} }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (control_flow
+        (keyword)
+        condition: (identifier)
+        (case_clause
+          (keyword)
+          (int_literal)
+          (text))
+        (case_clause
+          (keyword)
+          (int_literal)
+          (element
+            name: (tag_name)))))))
+
+==================
+switch case body: case expression containing < before the colon
+==================
+
+package main
+component C(n int) {
+	{ switch {
+	case n < 3:
+		<b/>
+	default:
+		<i/>
+	} }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (control_flow
+        (keyword)
+        (case_clause
+          (keyword)
+          (binary_expression
+            left: (identifier)
+            right: (int_literal))
+          (element
+            name: (tag_name)))
+        (case_clause
+          (keyword)
+          (element
+            name: (tag_name)))))))
+
+==================
+switch case body: prose starting with "case" ends at an element on the same line (the scanner splits the run at the label probe; see scanner.c)
+==================
+
+package main
+component C(n int) {
+	{ switch n {
+	case 1:
+		case notes <b/>
+	default:
+		<i/>
+	} }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (control_flow
+        (keyword)
+        condition: (identifier)
+        (case_clause
+          (keyword)
+          (int_literal)
+          (text)
+          (text)
+          (element
+            name: (tag_name)))
+        (case_clause
+          (keyword)
+          (element
+            name: (tag_name)))))))
 
 ==================
 if-else control-flow with plain-text bodies (no trailing element/hole)
@@ -434,3 +692,74 @@ func f() {
                     (keyword)
                     (text)))
                 close_name: (tag_name)))))))))
+
+==================
+switch control-flow: initializer, colon inside a case string, empty arm, line comment in body, nested expressionless switch
+==================
+
+package main
+component S(kind string, n int) {
+	{ switch v := kind; v {
+	case "a:b", f(n):
+		// leading comment in body
+		<em>x</em>
+	case "empty":
+	default:
+		{ switch {
+		case n > 1:
+			<b/>
+		} }
+	} }
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier))
+      (parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (component_body
+      (control_flow
+        (keyword)
+        initializer: (short_var_declaration
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (identifier)))
+        condition: (identifier)
+        (case_clause
+          (keyword)
+          (interpreted_string_literal
+            (interpreted_string_literal_content))
+          (call_expression
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))
+          (line_comment)
+          (element
+            open_name: (tag_name)
+            (text)
+            close_name: (tag_name)))
+        (case_clause
+          (keyword)
+          (interpreted_string_literal
+            (interpreted_string_literal_content)))
+        (case_clause
+          (keyword)
+          (control_flow
+            (keyword)
+            (case_clause
+              (keyword)
+              (binary_expression
+                left: (identifier)
+                right: (int_literal))
+              (element
+                name: (tag_name)))))))))

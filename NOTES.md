@@ -352,3 +352,21 @@ the grammar fails to parse.
 `queries/injections.scm` injects javascript into `<script>`/`` js`…` `` and
 css into `<style>`/`` css`…` `` bodies (Go is native, so there's no Go
 injection).
+
+## Markup switch case clauses (supersedes the Phase 2a "case/default fall through to text" note)
+
+`{ switch … }` in markup now parses real `case_clause` nodes (keyword +
+expression list + unbraced `_child` body running to the next arm/`}`),
+mirroring `parser/markup.go` parseSwitchMarkup/parseCaseClause — the
+Phase 2a fall-through-to-`text` design (kept then for blob-model parity)
+is gone. The arm boundary logic lives in the external scanner
+(`case_body_text` + `_case_kw`/`_default_kw`): a case-body text run ends
+before a whitespace run that crosses a newline and leads to a valid arm
+label (caseBodyTextEnd's rule — a depth-0 `:` on the label's own line,
+scanned with bracket/string/comment awareness), while `cases…`/`case
+closed, no colon` prose stays text; genuine labels come back as bare
+keyword tokens with exact extents (no regex-lexer whitespace swallow).
+Known deliberate divergence (documented in scanner.c): a prose run whose
+label probe fails only after passing `<`/`{`/`}` splits into two text
+nodes instead of one. Pinned in `test/corpus/phase2a_children.txt`
+("switch control-flow…"/"switch case body…" cases).

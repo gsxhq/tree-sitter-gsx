@@ -3,7 +3,10 @@ const goGrammar = require('tree-sitter-go/grammar.js');
 module.exports = grammar(goGrammar, {
   name: 'gsx',
 
-  externals: $ => [$.embedded_text, $.embedded_text_dq, $.raw_text],
+  externals: $ => [
+    $.embedded_text, $.embedded_text_dq, $.raw_text,
+    $.case_body_text, $._case_kw, $._default_kw,
+  ],
 
   conflicts: $ => [
     // tree-sitter-go's own 8 internal conflicts — MUST be re-included:
@@ -599,13 +602,67 @@ module.exports = grammar(goGrammar, {
     control_flow: $ => seq(
       '{',
       choice(
-        seq(alias('if', $.keyword), field('condition', $._cf_condition)),
-        seq(alias('for', $.keyword), field('condition', $._cf_condition)),
-        seq(alias('switch', $.keyword), optional(field('condition', $._cf_condition))),
+        seq(
+          choice(
+            seq(alias('if', $.keyword), field('condition', $._cf_condition)),
+            seq(alias('for', $.keyword), field('condition', $._cf_condition)),
+          ),
+          '{', repeat($._child), '}',
+          repeat($.else_clause),
+        ),
+        // switch body holds only case/default arms (parser/markup.go
+        // parseSwitchMarkup) — never bare children, and never an else.
+        seq(
+          alias('switch', $.keyword), optional(field('condition', $._cf_condition)),
+          '{', repeat($.case_clause), '}',
+        ),
       ),
-      '{', repeat($._child), '}',
-      repeat($.else_clause),
       '}',
+    ),
+
+    // One `case List:` / `default:` arm of a markup switch, mirroring
+    // attribute_case_clause but with a markup-children body that runs
+    // unbraced to the next case/default/} (parser/markup.go parseCaseClause).
+    //
+    // The keywords AND the body text are external-scanner tokens: the
+    // regex `text` token runs to the next `<`/`{`/`}` and nothing else, so
+    // it would swallow a following line-start `case`/`default:` label into
+    // the current arm's prose (parser/markup.go fixed the same defect with
+    // caseBodyTextEnd), while a plain keyword token has neither a word
+    // boundary (`cases` would mislex as `case`+`s`) nor clean extents (the
+    // internal lexer's line_comment DFA-sharing quirk — see `text` below —
+    // folds preceding whitespace into whatever token follows). The scanner
+    // makes the one judgement all of that hangs on — "does a valid arm
+    // label start here?" (word boundary + a depth-0 `:` on the label's own
+    // line) — and hands back either the bare keyword or a text run that
+    // stops exactly where the reference parser's does.
+    case_clause: $ => seq(
+      choice(
+        seq(alias($._case_kw, $.keyword), $._expression, repeat(seq(',', $._expression))),
+        alias($._default_kw, $.keyword),
+      ),
+      ':',
+      repeat($._case_child),
+    ),
+
+    // _child with the label-aware external standing in for `text` (aliased
+    // back to text so the tree shape is identical). Everything else is the
+    // same node set: a case body holds ordinary markup children
+    // (parser/markup.go parseCaseBody).
+    _case_child: $ => choice(
+      $.raw_element,
+      $.element,
+      $.fragment,
+      $.marker,
+      $.marker_region,
+      $.doctype,
+      $.html_comment,
+      $.content_comment,
+      $.line_comment,
+      $.hole,
+      $.go_block,
+      $.control_flow,
+      alias($.case_body_text, $.text),
     ),
 
     // if/switch condition may carry an initializer (`if x := f(); x != ""`);
