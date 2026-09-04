@@ -179,12 +179,25 @@ module.exports = grammar(goGrammar, {
     )),
 
     element: $ => choice(
-      seq('<', field('name', $.tag_name), optional(field('type_arguments', $.type_arguments)), repeat($.attribute), '/>'),
+      seq('<', field('name', $.tag_name), optional(field('type_arguments', alias($._tag_type_arguments, $.type_arguments))), repeat($.attribute), '/>'),
       seq(
-        '<', field('open_name', $.tag_name), optional(field('type_arguments', $.type_arguments)), repeat($.attribute), '>',
+        '<', field('open_name', $.tag_name), optional(field('type_arguments', alias($._tag_type_arguments, $.type_arguments))), repeat($.attribute), '>',
         repeat($._child),
         '</', field('close_name', $.tag_name), '>',
       ),
+    ),
+
+    // Generic tag type arguments: <List[int] …>. The gsx parser reads `[` as
+    // the type-argument opener only when it immediately follows the tag name
+    // (parser/markup.go); with whitespace between, `[prop]="x"` is an
+    // attribute whose name starts with `[` (attribute_name admits it). The
+    // opener is therefore an immediate token, outranking attribute_name's
+    // longer `[int]` match in the no-whitespace case only.
+    _tag_type_arguments: $ => seq(
+      token.immediate(prec(1, '[')),
+      $.type_elem, repeat(seq(',', $.type_elem)),
+      optional(','),
+      ']',
     ),
 
     // Tag name: one token covering plain (<div>), dotted/qualified
@@ -212,7 +225,12 @@ module.exports = grammar(goGrammar, {
       $.content_comment,
     ),
 
-    attribute_name: $ => /[_@:\p{XID_Start}][_\p{XID_Continue}@:.\-]*/,
+    // The HTML authoring rule (mirrors gsx internal/htmlattr.NameRune): any
+    // rune except controls, space, `"` `'` `>` `/` `=` and noncharacters, minus
+    // gsx's `<` `{` `}` and the value-literal backtick. No distinct first rune:
+    // `.prop`, `?attr`, `#ref`, `[prop]`, `(event)`, `on:click|mod` are
+    // ordinary names.
+    attribute_name: $ => /[^\s"'<>/={}`\p{Cc}\p{Noncharacter_Code_Point}]+/,
 
     // Ordered-attrs literal value: name={{ "k": v, "b", ... }} — a `{{ }}`
     // comma-list of key(:value)? pairs (an ast.Attrs literal). `key` is a Go

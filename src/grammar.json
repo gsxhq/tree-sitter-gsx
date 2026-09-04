@@ -7688,8 +7688,13 @@
                   "type": "FIELD",
                   "name": "type_arguments",
                   "content": {
-                    "type": "SYMBOL",
-                    "name": "type_arguments"
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_tag_type_arguments"
+                    },
+                    "named": true,
+                    "value": "type_arguments"
                   }
                 },
                 {
@@ -7732,8 +7737,13 @@
                   "type": "FIELD",
                   "name": "type_arguments",
                   "content": {
-                    "type": "SYMBOL",
-                    "name": "type_arguments"
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_tag_type_arguments"
+                    },
+                    "named": true,
+                    "value": "type_arguments"
                   }
                 },
                 {
@@ -7776,6 +7786,58 @@
               "value": ">"
             }
           ]
+        }
+      ]
+    },
+    "_tag_type_arguments": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "IMMEDIATE_TOKEN",
+          "content": {
+            "type": "PREC",
+            "value": 1,
+            "content": {
+              "type": "STRING",
+              "value": "["
+            }
+          }
+        },
+        {
+          "type": "SYMBOL",
+          "name": "type_elem"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "STRING",
+                "value": ","
+              },
+              {
+                "type": "SYMBOL",
+                "name": "type_elem"
+              }
+            ]
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": ","
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": "]"
         }
       ]
     },
@@ -7837,7 +7899,7 @@
     },
     "attribute_name": {
       "type": "PATTERN",
-      "value": "[_@:\\p{XID_Start}][_\\p{XID_Continue}@:.\\-]*"
+      "value": "[^\\s\"'<>/={}`\\p{Cc}\\p{Noncharacter_Code_Point}]+"
     },
     "ordered_attrs_attribute": {
       "type": "SEQ",

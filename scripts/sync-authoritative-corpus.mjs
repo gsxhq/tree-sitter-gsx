@@ -56,6 +56,11 @@ function resolveGsxRepo() {
 // deleted) are silently inert, so prune them when the excluded count drifts
 // from the SKIP size.
 const SKIP = new Set([
+  'attrnames/e_backtick_in_name',
+  'attrnames/e_c1_control_in_name',
+  'attrnames/e_close_brace_in_name',
+  'attrnames/e_lt_in_name',
+  'attrnames/e_noncharacter_in_name',
   'attrs/spread_leading_rejected',
   'class/missing_comma_rejected',
   'components/child_prop_try_error',

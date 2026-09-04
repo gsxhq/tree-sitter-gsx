@@ -1,0 +1,141 @@
+==================
+punctuation-led attribute names: string, expr, and bool forms
+==================
+
+package main
+func f() {
+	var x = <input .prop="x" ?disabled={on} #ref [a]={v} (b)="c" on:click|preventDefault={v} a&b/>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                name: (tag_name)
+                (attribute
+                  (static_attribute
+                    name: (attribute_name)
+                    value: (attribute_value_string)))
+                (attribute
+                  (expr_attribute
+                    name: (attribute_name)
+                    value: (hole
+                      (identifier))))
+                (attribute
+                  (bool_attribute
+                    name: (attribute_name)))
+                (attribute
+                  (expr_attribute
+                    name: (attribute_name)
+                    value: (hole
+                      (identifier))))
+                (attribute
+                  (static_attribute
+                    name: (attribute_name)
+                    value: (attribute_value_string)))
+                (attribute
+                  (expr_attribute
+                    name: (attribute_name)
+                    value: (hole
+                      (identifier))))
+                (attribute
+                  (bool_attribute
+                    name: (attribute_name)))))))))))
+
+==================
+punctuation-led attribute names inside if and switch attribute bodies and on a component tag
+==================
+
+package main
+func f() {
+	var x = <Leaf .prop="x" { if on { ?disabled .p.q="y" } else { (event)="c" } } { switch n { case 1: [one]="a" default: *ngIf="b" } }/>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                name: (tag_name)
+                (attribute
+                  (static_attribute
+                    name: (attribute_name)
+                    value: (attribute_value_string)))
+                (attribute
+                  (conditional_attribute
+                    (keyword)
+                    condition: (identifier)
+                    (attribute
+                      (bool_attribute
+                        name: (attribute_name)))
+                    (attribute
+                      (static_attribute
+                        name: (attribute_name)
+                        value: (attribute_value_string)))
+                    (attribute_else_clause
+                      (keyword)
+                      (attribute
+                        (static_attribute
+                          name: (attribute_name)
+                          value: (attribute_value_string))))))
+                (attribute
+                  (switch_attribute
+                    (keyword)
+                    condition: (identifier)
+                    (attribute_case_clause
+                      (keyword)
+                      (int_literal)
+                      (attribute
+                        (static_attribute
+                          name: (attribute_name)
+                          value: (attribute_value_string))))
+                    (attribute_case_clause
+                      (keyword)
+                      (attribute
+                        (static_attribute
+                          name: (attribute_name)
+                          value: (attribute_value_string))))))))))))))
+
+==================
+a whitespace-separated [prop] is an attribute, not type arguments
+==================
+
+package v
+component C() { <Box [prop]="x"/> }
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (component_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (component_body
+      (element
+        name: (tag_name)
+        (attribute
+          (static_attribute
+            name: (attribute_name)
+            value: (attribute_value_string)))))))
