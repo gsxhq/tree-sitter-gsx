@@ -62,6 +62,21 @@ module.exports = grammar(goGrammar, {
 
     component_body: $ => seq('{', repeat($._child), '}'),
 
+    // Go 1.26: `new` takes a value as well as a type (`new(f(v))`,
+    // `new("x")`). tree-sitter-go 0.25.0 accepts only a type here; this is the
+    // change proposed upstream (tree-sitter/tree-sitter-go#202) — drop the
+    // override once a release carries it. The type reading is preferred, so
+    // `new(T)` and `make([]int, n)` parse as before.
+    special_argument_list: $ => seq(
+      '(',
+      optional(seq(
+        choice(prec.dynamic(2, $._type), $._expression),
+        repeat(seq(',', $._expression)),
+        optional(','),
+      )),
+      ')',
+    ),
+
     _expression: $ => choice(
       $.unary_expression,
       $.binary_expression,
@@ -420,10 +435,13 @@ module.exports = grammar(goGrammar, {
       '}',
     ),
 
+    // The condition is _cf_condition, as in markup control flow: an `if` may
+    // carry an initializer (`{ if v := f(); v != nil { a={v} } }`), which the
+    // compiler passes through as Go (corpus attrs/cond_attr_init_native).
     conditional_attribute: $ => seq(
       '{',
       alias(choice('if', 'for'), $.keyword),
-      field('condition', choice($._expression, $.for_clause, $.range_clause)),
+      field('condition', $._cf_condition),
       '{', repeat($.attribute), '}',
       repeat($.attribute_else_clause),
       '}',
@@ -431,7 +449,7 @@ module.exports = grammar(goGrammar, {
 
     attribute_else_clause: $ => seq(
       alias('else', $.keyword),
-      optional(seq(alias('if', $.keyword), field('condition', $._expression))),
+      optional(seq(alias('if', $.keyword), field('condition', $._cf_condition))),
       '{', repeat($.attribute), '}',
     ),
 

@@ -114,6 +114,67 @@ func f() {
                 close_name: (tag_name)))))))))
 
 ==================
+conditional attribute with if and else-if initializers
+==================
+
+package main
+func f() {
+	var x = <div {if v := g(); v != nil { a={v} } else if w := h(); w { b="1" }}>x</div>
+}
+
+---
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (var_declaration
+          (var_spec
+            name: (identifier)
+            value: (expression_list
+              (element
+                open_name: (tag_name)
+                (attribute
+                  (conditional_attribute
+                    (keyword)
+                    initializer: (short_var_declaration
+                      left: (expression_list
+                        (identifier))
+                      right: (expression_list
+                        (call_expression
+                          function: (identifier)
+                          arguments: (argument_list))))
+                    condition: (binary_expression
+                      left: (identifier)
+                      right: (nil))
+                    (attribute
+                      (expr_attribute
+                        name: (attribute_name)
+                        value: (hole
+                          (identifier))))
+                    (attribute_else_clause
+                      (keyword)
+                      (keyword)
+                      initializer: (short_var_declaration
+                        left: (expression_list
+                          (identifier))
+                        right: (expression_list
+                          (call_expression
+                            function: (identifier)
+                            arguments: (argument_list))))
+                      condition: (identifier)
+                      (attribute
+                        (static_attribute
+                          name: (attribute_name)
+                          value: (attribute_value_string))))))
+                (text)
+                close_name: (tag_name)))))))))
+
+==================
 backtick (raw) string attribute value
 ==================
 
@@ -635,3 +696,57 @@ component C(n int, m int) {
                       value: (attribute_value_string))))))))
         (text)
         close_name: (tag_name)))))
+
+==================
+new with a value argument (Go 1.26) keeps the type reading for types
+==================
+
+var x = <C a={new(f(v))} b={new(T)} c={new([]int)} d={make([]int, n)}/>
+
+---
+
+(source_file
+  (var_declaration
+    (var_spec
+      name: (identifier)
+      value: (expression_list
+        (element
+          name: (tag_name)
+          (attribute
+            (expr_attribute
+              name: (attribute_name)
+              value: (hole
+                (call_expression
+                  function: (identifier)
+                  arguments: (argument_list
+                    (call_expression
+                      function: (identifier)
+                      arguments: (argument_list
+                        (identifier))))))))
+          (attribute
+            (expr_attribute
+              name: (attribute_name)
+              value: (hole
+                (call_expression
+                  function: (identifier)
+                  arguments: (argument_list
+                    (type_identifier))))))
+          (attribute
+            (expr_attribute
+              name: (attribute_name)
+              value: (hole
+                (call_expression
+                  function: (identifier)
+                  arguments: (argument_list
+                    (slice_type
+                      element: (type_identifier)))))))
+          (attribute
+            (expr_attribute
+              name: (attribute_name)
+              value: (hole
+                (call_expression
+                  function: (identifier)
+                  arguments: (argument_list
+                    (slice_type
+                      element: (type_identifier))
+                    (identifier)))))))))))
